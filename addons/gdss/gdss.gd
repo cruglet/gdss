@@ -9,6 +9,7 @@ const DEBUG_WAS_VISIBLE: StringName = &"gdss_was_visible"
 const CLASSES_META: StringName = &"gdss_classes"
 const MODE_META: StringName = &"gdss_mode"
 const OVERRIDES_META: StringName = &"gdss_overrides"
+const STATE_META: StringName = &"gdss_state"
 
 enum GdssMode {
 	INHERIT,
@@ -32,6 +33,7 @@ enum Type {
 	FONT,
 	VECTOR2,
 	AUDIO,
+	CLIP_PATH,
 }
 
 enum CursorType {
@@ -75,6 +77,12 @@ enum TransitionFunc {
 	BOUNCE,
 	BACK,
 	SPRING
+}
+
+enum Interpolation {
+	DEFAULT,
+	NEAREST,
+	LINEAR,
 }
 
 enum BlurQuality {
@@ -190,6 +198,7 @@ static func get_global_var(name: String, fallback: Variant = null) -> Variant:
 ## [/codeblock]
 static func set_global_var(name: String, value: Variant) -> void:
 	GdssStylesheet.globals.set(name, value)
+	GdssStylesheet.global_overrides.set(name, value)
 	_schedule_global_refresh()
 
 
@@ -199,6 +208,7 @@ static func set_global_var(name: String, value: Variant) -> void:
 ## GDSS.reset_global_var("theme_accent")
 ## [/codeblock]
 static func reset_global_var(name: String) -> void:
+	GdssStylesheet.global_overrides.erase(name)
 	if GdssStylesheet._global_defaults.has(name):
 		GdssStylesheet.globals.set(name, GdssStylesheet._global_defaults.get(name))
 	else:
@@ -228,12 +238,14 @@ static func get_global_vars() -> Dictionary:
 static func set_global_vars(values: Dictionary) -> void:
 	for key: String in values:
 		GdssStylesheet.globals.set(key, values.get(key))
+		GdssStylesheet.global_overrides.set(key, values.get(key))
 	_schedule_global_refresh()
 
 
 ## Restores [b]every global variable[/b] to its stylesheet-declared value in a
 ## single refresh, discarding all runtime changes.
 static func reset_global_vars() -> void:
+	GdssStylesheet.global_overrides.clear()
 	GdssStylesheet.globals = GdssStylesheet._global_defaults.duplicate(true)
 	_schedule_global_refresh()
 
@@ -608,6 +620,27 @@ static func clear_classes(node: Node) -> void:
 	set_classes(node, PackedStringArray())
 
 
+static func set_state(node: Node, state: String) -> void:
+	var custom: String = state.lstrip(":").to_lower()
+	if custom.is_empty():
+		node.remove_meta(STATE_META)
+	else:
+		node.set_meta(STATE_META, custom)
+	if not node is CanvasItem:
+		return
+	var node_type: GdssNodeType = _get_node_types().get(node.get_class())
+	if node_type != null:
+		node_type.update_state(node)
+
+
+static func get_state(node: Node) -> String:
+	return str(node.get_meta(STATE_META, ""))
+
+
+static func clear_state(node: Node) -> void:
+	set_state(node, "")
+
+
 ## Returns the freeform GDSS override text stored on [param node], or an empty
 ## string if none (or if the node uses dictionary-form overrides).
 static func get_override_text(node: Node) -> String:
@@ -866,7 +899,12 @@ static func get_resource(key: String) -> Resource:
 	if method == null:
 		return null
 	var args: Array[Variant] = [(entry as Dictionary).get("path")]
-	return method.call_method(args) as Resource
+	for extra: String in str((entry as Dictionary).get("args", "")).split(",", false):
+		args.append(extra.strip_edges())
+	var result: Variant = method.call_method(args)
+	if result is GdssTexture:
+		return (result as GdssTexture).texture
+	return result as Resource
 
 
 static func _redraw_all() -> void:
@@ -882,8 +920,6 @@ static func _restyle_all() -> void:
 
 
 static func _flush_global_refresh() -> void:
-	# queue_redraw() is idempotent within a frame, so no per-item dedup set is needed
-	# (a static multi-slot node redrawing twice is a free no-op, cheaper than hashing).
 	_global_flush_scheduled = false
 	var found_dead: bool = false
 	for stylebox: GdssStylebox in GdssNodeBinder.get_all_styleboxes():
@@ -895,7 +931,7 @@ static func _flush_global_refresh() -> void:
 		if item is CanvasItem:
 			(item as CanvasItem).queue_redraw()
 		else:
-			stylebox.emit_changed() # Window-derived nodes repaint via theme-changed notify
+			stylebox.emit_changed()
 	if found_dead:
 		GdssNodeBinder.mark_dirty()
 	_emit_globals_changed()
@@ -912,8 +948,6 @@ static func _get_gdss_methods() -> Dictionary[String, GdssMethod]:
 static func get_registry() -> GdssRegistry:
 	if _db != null and not _db.node_list.is_empty():
 		return _db
-	# Built entirely in code (props/components/methods + ThemeDB-derived nodes), so the
-	# plugin ships no registry resources to load, keep in sync, or repopulate. Cached for the run.
 	_db = GdssRegistry.new()
 	_db.build_code()
 	return _db

@@ -11,6 +11,10 @@ static var _re_global: RegEx = RegEx.create_from_string(r"@global\s+var\s+(\w+)\
 static var _re_instance: RegEx = RegEx.create_from_string(r"@instance\s+var\s+(\w+)\s*[:=]")
 static var _re_local: RegEx = RegEx.create_from_string(r"(?:^|\s)var\s+(\w+)\s*[:=]")
 static var _re_resources: RegEx = RegEx.create_from_string(r"^@resources\b")
+
+
+static func _is_word_char(c: String) -> bool:
+	return (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or c == "_" or c.is_valid_int()
 static var _re_entry: RegEx = RegEx.create_from_string(r"^(\w+)\s*[:=]")
 
 var _highlighter: GdssCodeHighlighter
@@ -53,6 +57,9 @@ func _build_from_objects() -> void:
 		if not _enum_values.has(key):
 			_enum_values.append(key)
 	for key: String in GDSS.CursorType:
+		if not _enum_values.has(key):
+			_enum_values.append(key)
+	for key: String in GDSS.Interpolation:
 		if not _enum_values.has(key):
 			_enum_values.append(key)
 	
@@ -317,7 +324,7 @@ class GdssCodeHighlighter extends SyntaxHighlighter:
 				i += 1
 				continue
 			
-			if c in [":", ",", "="]:
+			if c in [":", ",", "=", ">"]:
 				result.set(i, {"color": col_symbol})
 				i += 1
 				continue
@@ -337,6 +344,13 @@ class GdssCodeHighlighter extends SyntaxHighlighter:
 				i += 1
 				while i < line_length and (text[i].is_valid_int() or text[i] == "."):
 					i += 1
+				for unit: String in ["deg", "rad"]:
+					if text.substr(i, unit.length()) != unit:
+						continue
+					var after: String = text.substr(i + unit.length(), 1)
+					if after.is_empty() or not _is_word_char(after):
+						i += unit.length()
+					break
 				result.set(start, {"color": col_number})
 				continue
 			
@@ -367,15 +381,15 @@ class GdssCodeHighlighter extends SyntaxHighlighter:
 				
 				if word == "pass":
 					result.set(start, {"color": col_control_flow})
-				elif is_after_colon and states.has(word):
+				elif is_after_colon and (states.has(word) or trimmed_before.ends_with("::")):
 					var before_colon: String = trimmed_before.substr(0, trimmed_before.length() - 1).strip_edges()
-					var valid: bool = false
-					if brace_depth > 0:
+					var valid: bool = trimmed_before.ends_with("::")
+					if not valid and brace_depth > 0:
 						for style_name: String in _node_states:
 							if _node_has_state(style_name, word):
 								valid = true
 								break
-					else:
+					elif not valid:
 						valid = _node_has_state(before_colon, word)
 					result.set(start, {"color": col_control_flow if valid else col_default})
 				elif nodes.has(word):

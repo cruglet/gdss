@@ -8,6 +8,7 @@ signal saved
 
 static var parsed: Dictionary[String, Dictionary] = {}
 static var globals: Dictionary = {}
+static var global_overrides: Dictionary = {}
 static var _global_defaults: Dictionary = {}
 static var _instance_vars: Dictionary = {}
 static var _instance_defaults: Dictionary = {}
@@ -26,8 +27,11 @@ static var _composite_map: Dictionary = {}
 static var _inst: GdssStylesheet
 
 const SCHEME_PARENT_KEY: String = "__gdss_extends__"
-## Marks a color property that carries one value per side (left, right, top, bottom).
 const COLOR4_KEY: String = "__gdss_color4__"
+const DESCENDANTS_KEY: String = "_descendants"
+const ANCESTOR_STATE_PREFIX: String = "@"
+const VARS_KEY: String = "_vars"
+static var has_descendant_rules: bool = false
 
 static var _re_global: RegEx = RegEx.create_from_string(r"^@global\s+var\s+(\w+)\s*:\s*(.+)")
 static var _re_instance: RegEx = RegEx.create_from_string(r"^@instance\s+var\s+(\w+)\s*:\s*(.+)")
@@ -38,11 +42,30 @@ static var _re_meta: RegEx = RegEx.create_from_string(r"^@meta\b")
 static var _re_import: RegEx = RegEx.create_from_string(r"^@import\s+([\"'])(.+?)\1")
 static var _re_resources: RegEx = RegEx.create_from_string(r"^@resources\b")
 static var _re_config: RegEx = RegEx.create_from_string(r"^@config\b")
-static var _re_resource_value: RegEx = RegEx.create_from_string(r"^(\w+)\s*\(\s*[\"'](.*?)[\"']\s*\)$")
+static var _re_resource_value: RegEx = RegEx.create_from_string(r"^(\w+)\s*\(\s*[\"'](.*?)[\"']\s*(?:,\s*(.*?))?\s*\)$")
 
 
 static func get_instance() -> GdssStylesheet:
 	return _inst
+
+
+static func refresh_descendant_flag() -> void:
+	has_descendant_rules = _entries_use_combinators(parsed)
+
+
+static func _entries_use_combinators(entries: Dictionary) -> bool:
+	for key: String in entries:
+		var entry: Variant = entries.get(key)
+		if not entry is Dictionary:
+			continue
+		var container: Variant = (entry as Dictionary).get(DESCENDANTS_KEY)
+		if container is Dictionary and not (container as Dictionary).is_empty():
+			return true
+		for nested_key: String in ["_classes", "_variations"]:
+			var nested: Variant = (entry as Dictionary).get(nested_key)
+			if nested is Dictionary and _entries_use_combinators(nested as Dictionary):
+				return true
+	return false
 
 
 static func get_class_names(node_type: String) -> PackedStringArray:
@@ -131,7 +154,6 @@ static func _strip_line_comment(s: String) -> String:
 	return s
 
 
-# Splits on unquoted semicolons; ";" acts like a newline.
 static func _split_statements(line: String) -> PackedStringArray:
 	var result: PackedStringArray = []
 	var current: String = ""
@@ -203,13 +225,9 @@ static var COLOR_ALIASES: Dictionary = {
 	"TRANSPARENT_BLACK": Color(0, 0, 0, 0),
 	"TRANSPARENT_WHITE": Color(1, 1, 1, 0),
 }
-# Memoizes name -> Color, or false for "not a color". Probed for every non-hex string
-# value, so caching misses too keeps to_upper()/from_string() off the hot path.
 static var _named_color_cache: Dictionary = {}
 
 
-## Resolves a named color, honouring GDSS aliases (such as TRANSPARENT_BLACK)
-## before falling back to Godot's built-in color names.
 static func parse_named_color(name: String, fallback: Color) -> Color:
 	var cached: Variant = _named_color_cache.get(name)
 	if cached != null:
@@ -267,6 +285,10 @@ func _check_method_arg_type(arg: String, param: GdssMethod.Param, method_name: S
 				errors.append(["Argument '%s' in '%s()' expects a color (#hex), got '%s'" % [param.name, method_name, arg], line])
 		GdssMethod.ParamType.STRING:
 			pass
+		GdssMethod.ParamType.ENUM:
+			if not param.enum_keys.has(arg.to_upper()):
+				errors.append(["Argument '%s' in '%s()' expects one of: %s, got '%s'" % [
+					param.name, method_name, ", ".join(param.enum_keys), arg], line])
 
 
 func _check_method_call(value_str: String, method_name: String, prop: GdssProp, known_methods: Dictionary, errors: Array[Array], line: int) -> void:
@@ -280,7 +302,7 @@ func _check_method_call(value_str: String, method_name: String, prop: GdssProp, 
 	
 	if prop != null and not gdss_method.supported_prop_types.is_empty():
 		if not gdss_method.supported_prop_types.has(prop.type):
-			errors.append(["Method '%s()' cannot be used for property type '%s'" % [method_name, GDSS.Type.keys()[prop.type]], line])
+			errors.append(["Method '%s()' cannot be used for property type '%s'" % [method_name, GDSS.Type.find_key(prop.type)], line])
 	
 	var args_start: int = value_str.find("(")
 	var args_end: int = value_str.rfind(")")
@@ -297,8 +319,10 @@ func _check_method_call(value_str: String, method_name: String, prop: GdssProp, 
 			required_count += 1
 	var total_count: int = gdss_method.parameters.size()
 	
-	if args.size() < required_count or args.size() > total_count:
-		if required_count == total_count:
+	if args.size() < required_count or (not gdss_method.variadic and args.size() > total_count):
+		if gdss_method.variadic:
+			errors.append(["Method '%s()' expects at least %d argument(s), got %d" % [method_name, required_count, args.size()], line])
+		elif required_count == total_count:
 			errors.append(["Method '%s()' expects %d argument(s), got %d" % [method_name, required_count, args.size()], line])
 		else:
 			errors.append(["Method '%s()' expects %d-%d argument(s), got %d" % [method_name, required_count, total_count, args.size()], line])
@@ -307,8 +331,9 @@ func _check_method_call(value_str: String, method_name: String, prop: GdssProp, 
 	for ai: int in args.size():
 		if args.get(ai).contains("("):
 			_check_method_call(args.get(ai), _method_name_of(args.get(ai)), null, known_methods, errors, line)
-		else:
-			_check_method_arg_type(args.get(ai), gdss_method.parameters.get(ai), method_name, errors, line)
+		elif not gdss_method.parameters.is_empty():
+			var param_index: int = mini(ai, gdss_method.parameters.size() - 1)
+			_check_method_arg_type(args.get(ai), gdss_method.parameters.get(param_index), method_name, errors, line)
 
 
 func _split_top_level_args(args_raw: String) -> Array[String]:
@@ -390,7 +415,7 @@ func _collect_check_resources(blocks: Array) -> void:
 		for entry: Dictionary in block.get("entries"):
 			var value: RegExMatch = _re_resource_value.search(str(entry.get("value_str")).strip_edges())
 			if value != null:
-				_check_resources.set(entry.get("key"), {"method": value.get_string(1), "path": value.get_string(2)})
+				_check_resources.set(entry.get("key"), {"method": value.get_string(1), "path": value.get_string(2), "args": value.get_string(3)})
 
 
 func _check_config_entries(block: Dictionary, errors: Array[Array]) -> void:
@@ -477,7 +502,6 @@ func _check_resource_use(name: String, entry: Dictionary, prop_name: String, act
 
 func _check_prop_value(value_str: String, prop: GdssProp, prop_name: String, known_methods: Dictionary, declared_vars: Dictionary, errors: Array[Array], line: int) -> void:
 	var is_component: bool = prop.composite_of.has(prop_name)
-	# Per-side colors take the shorthand's methods; numeric composites only hold numbers.
 	var is_color_component: bool = is_component and prop.type == GDSS.Type.COLOR
 	if not _is_quoted_literal(value_str) and value_str.contains("("):
 		if is_component and not is_color_component:
@@ -522,7 +546,7 @@ func _check_prop_value(value_str: String, prop: GdssProp, prop_name: String, kno
 					errors.append(["Resource '$%s' cannot be a component of '%s'" % [var_name, prop_name], line])
 				elif _is_undefined_var(var_name, declared_vars):
 					errors.append(["Undefined variable '$%s'" % var_name, line])
-			elif not part.is_valid_float():
+			elif not _is_numeric_token(part):
 				errors.append(["Property '%s' expects numeric components, got '%s'" % [prop_name, part], line])
 		return
 	
@@ -543,7 +567,9 @@ func _check_prop_value(value_str: String, prop: GdssProp, prop_name: String, kno
 				if enum_keys.is_empty() or not enum_keys.has(value_str.to_upper()):
 					errors.append(["Property '%s' expects an integer value, got '%s'" % [prop_name, value_str], line])
 		GDSS.Type.FLOAT:
-			if not value_str.is_valid_float():
+			if prop_name == "transition_time" and _scoped_duration(_tokenize_value(value_str)) != null:
+				pass
+			elif not _is_numeric_token(value_str):
 				errors.append(["Property '%s' expects a float value, got '%s'" % [prop_name, value_str], line])
 		GDSS.Type.AUDIO:
 			errors.append(["Property '%s' expects sound(\"res://...\") or a $resource, got '%s'" % [prop_name, value_str], line])
@@ -557,7 +583,7 @@ func _check_prop_value(value_str: String, prop: GdssProp, prop_name: String, kno
 
 func check_errors(source: String) -> Array[Array]:
 	var errors: Array[Array] = []
-	_check_separator_mix(_strip_annotation_blocks(source)["cleaned"], errors)
+	_check_separator_mix(_strip_annotation_blocks(source).get("cleaned"), errors)
 	var pre: Dictionary = _strip_annotation_blocks(_normalize_separators(source))
 	_collect_check_resources(pre.get("blocks"))
 	var lines: PackedStringArray = (pre.get("cleaned") as String).split("\n")
@@ -570,7 +596,15 @@ func check_errors(source: String) -> Array[Array]:
 	var type_stack: Array[String] = []
 	var event_stack: Array[bool] = []
 	var declared_vars: Dictionary = {}
+	var file_level_vars: Dictionary = {}
 	var declared_globals: Dictionary = {}
+	for pre_line: String in lines:
+		var pre_stripped: String = _strip_line_comment(pre_line.strip_edges())
+		for rx_pre: RegEx in [_re_local, _re_global, _re_instance]:
+			var pre_match: RegExMatch = rx_pre.search(pre_stripped)
+			if pre_match:
+				declared_vars.set(pre_match.get_string(1), true)
+				break
 	var declared_instances: Dictionary = {}
 	
 	var statements: Array[Array] = []
@@ -598,8 +632,9 @@ func check_errors(source: String) -> Array[Array]:
 				if val_str.is_empty():
 					errors.append(["Variable '%s' has no value" % m.get_string(1), i])
 				else:
-					if declared_vars.has(m.get_string(1)):
+					if file_level_vars.has(m.get_string(1)):
 						errors.append(["Variable '%s' is already declared" % m.get_string(1), i])
+					file_level_vars.set(m.get_string(1), true)
 					declared_vars.set(m.get_string(1), true)
 					if is_global:
 						declared_globals.set(m.get_string(1), true)
@@ -617,8 +652,10 @@ func check_errors(source: String) -> Array[Array]:
 				if val_str.is_empty():
 					errors.append(["Variable '%s' has no value" % m.get_string(1), i])
 				else:
-					if declared_vars.has(m.get_string(1)):
-						errors.append(["Variable '%s' is already declared" % m.get_string(1), i])
+					if brace_depth == 0:
+						if file_level_vars.has(m.get_string(1)):
+							errors.append(["Variable '%s' is already declared" % m.get_string(1), i])
+						file_level_vars.set(m.get_string(1), true)
 					declared_vars.set(m.get_string(1), true)
 					if not _is_quoted_literal(val_str) and val_str.contains("("):
 						var method_name: String = _method_name_of(val_str)
@@ -662,10 +699,27 @@ func check_errors(source: String) -> Array[Array]:
 			var state_part: String = selector_part.substr(colon_pos + 1).strip_edges().to_lower() if colon_pos != -1 else ""
 			
 			var frame_selector: String = ""
+			var frame_type: String = ""
 			var has_selector: bool = false
+			var is_combinator: bool = false
 			for sel: String in base_part.split(","):
 				var s: String = sel.strip_edges()
 				if s.is_empty():
+					continue
+				if s.begins_with(">"):
+					var combinator: String = ">>" if s.begins_with(">>") else ">"
+					var matched: String = s.substr(combinator.length()).strip_edges()
+					if brace_depth == 1:
+						errors.append(["Combinator '%s' needs an enclosing selector to be relative to" % combinator, i])
+					elif matched.is_empty():
+						errors.append(["Combinator '%s' names no node type" % combinator, i])
+					elif not known_selectors.has(matched):
+						errors.append(["Unknown selector '%s'" % matched, i])
+					else:
+						frame_type = matched
+					is_combinator = true
+					frame_selector = combinator + matched
+					has_selector = true
 					continue
 				if brace_depth == 1 and not known_selectors.has(s):
 					errors.append(["Unknown selector '%s'" % s, i])
@@ -674,7 +728,9 @@ func check_errors(source: String) -> Array[Array]:
 			var enclosing_type: String = type_stack.back() if not type_stack.is_empty() else ""
 			if has_selector:
 				selector_stack.append(frame_selector)
-				if brace_depth == 1 and known_selectors.has(frame_selector):
+				if is_combinator:
+					type_stack.append(frame_type if not frame_type.is_empty() else enclosing_type)
+				elif brace_depth == 1 and known_selectors.has(frame_selector):
 					type_stack.append(frame_selector)
 				else:
 					type_stack.append(enclosing_type)
@@ -684,9 +740,9 @@ func check_errors(source: String) -> Array[Array]:
 				type_stack.append(enclosing_type)
 				event_stack.append(event_stack.back() if not event_stack.is_empty() else false)
 			
-			for raw_state: String in state_part.split(",", false):
+			for raw_state: String in (":" + state_part).split(",", false):
 				var state_name: String = raw_state.strip_edges().trim_prefix(":").strip_edges()
-				if not state_name.is_empty() and not known_states.has(state_name):
+				if not state_name.is_empty() and not state_name.begins_with(":") and not known_states.has(state_name):
 					errors.append(["Unknown state ':%s'" % state_name, i])
 			continue
 		
@@ -716,20 +772,21 @@ func check_errors(source: String) -> Array[Array]:
 			var node_type: GdssNodeType = GDSS._get_node_types().get(current_type) if not current_type.is_empty() else null
 			
 			if node_type != null:
+				var resolved_name: String = _resolve_deprecated(prop_name, i)
 				var all_props: Array[GdssProp] = node_type.get_enabled_props()
 				var matched_prop: GdssProp = null
 				for p: GdssProp in all_props:
-					if p.name == prop_name or p.composite_of.has(prop_name) or p.category_subproperties.has(prop_name):
+					if p.name == resolved_name or p.composite_of.has(resolved_name) or p.category_subproperties.has(resolved_name):
 						matched_prop = p
 						break
 				
-				if matched_prop == null and in_event and prop_name.begins_with("transition_"):
-					matched_prop = GDSS.get_registry().property_list.get(prop_name)
+				if matched_prop == null and in_event and resolved_name.begins_with("transition_"):
+					matched_prop = GDSS.get_registry().property_list.get(resolved_name)
 				
 				if matched_prop == null:
 					errors.append(["Unknown property '%s' for selector '%s'" % [prop_name, current_selector], i])
 				else:
-					_check_prop_value(value_str, matched_prop, prop_name, known_methods, declared_vars, errors, i)
+					_check_prop_value(value_str, matched_prop, resolved_name, known_methods, declared_vars, errors, i)
 			else:
 				if value_str.begins_with("$"):
 					var var_name: String = value_str.substr(1)
@@ -755,7 +812,7 @@ func check_errors(source: String) -> Array[Array]:
 	for entry: Dictionary in _collect_imports(source):
 		var resolved: String = _resolve_import_path(entry.get("path"), GdssStorage.get_save_path().get_base_dir())
 		if not FileAccess.file_exists(resolved):
-			errors.append(["Imported file not found: '%s'" % entry["path"], entry["line"]])
+			errors.append(["Imported file not found: '%s'" % entry.get("path"), entry.get("line")])
 	
 	return errors
 
@@ -769,10 +826,10 @@ func _check_annotation_blocks(blocks: Array, declared_globals: Dictionary, decla
 	for block: Dictionary in blocks:
 		var label: String = "@" + str(block.get("kind")) if block.get("kind") != "meta" else "@meta"
 		if block.get("malformed"):
-			errors.append(["Expected '{' on the same line as %s" % label, block["header_line"]])
+			errors.append(["Expected '{' on the same line as %s" % label, block.get("header_line")])
 			continue
 		if block.get("unterminated", false):
-			errors.append(["Unclosed brace '{' on %s block" % label, block["header_line"]])
+			errors.append(["Unclosed brace '{' on %s block" % label, block.get("header_line")])
 			continue
 		if block.get("kind") == "config":
 			_check_config_entries(block, errors)
@@ -789,16 +846,16 @@ func _check_annotation_blocks(blocks: Array, declared_globals: Dictionary, decla
 			for entry: Dictionary in block.get("entries"):
 				var value_str: String = entry.get("value_str")
 				if value_str.is_empty():
-					errors.append(["Scheme variable '%s' has no value" % entry["key"], entry["line"]])
+					errors.append(["Scheme variable '%s' has no value" % entry.get("key"), entry.get("line")])
 					continue
 				if not declared_globals.has(entry.get("key")) and not declared_instances.has(entry.get("key")) and not _global_defaults.has(entry.get("key")) and not _instance_defaults.has(entry.get("key")):
-					errors.append(["Scheme '%s' overrides '%s', which is not an @global or @instance var." % [block["name"], entry["key"]], entry["line"]])
+					errors.append(["Scheme '%s' overrides '%s', which is not an @global or @instance var." % [block.get("name"), entry.get("key")], entry.get("line")])
 				if value_str.begins_with("$"):
-					errors.append(["Scheme value for '%s' must be a literal; variable references aren't supported inside schemes." % entry["key"], entry["line"]])
+					errors.append(["Scheme value for '%s' must be a literal; variable references aren't supported inside schemes." % entry.get("key"), entry.get("line")])
 		else:
 			for entry: Dictionary in block.get("entries"):
 				if (entry.get("value_str") as String).is_empty():
-					errors.append(["Metadata key '%s' has no value" % entry["key"], entry["line"]])
+					errors.append(["Metadata key '%s' has no value" % entry.get("key"), entry.get("line")])
 				elif entry.get("key") == "default_scheme":
 					default_scheme = _parse_meta_value(entry.get("value_str"))
 					default_line = entry.get("line")
@@ -827,6 +884,7 @@ func save_current(source: String) -> void:
 	_saving = true
 	GdssStorage.write_source(GdssStorage.get_save_path(), source)
 	parsed = parse(source)
+	refresh_descendant_flag()
 	if check_errors(source).is_empty():
 		GdssStorage.write_cache(parsed, _global_defaults, _instance_defaults, _local_vars, schemes, meta, resources, config)
 	_last_modified = FileAccess.get_modified_time(GdssStorage.get_save_path())
@@ -865,6 +923,7 @@ func _load_from_file() -> void:
 	var source: String = GdssStorage.read_source(GdssStorage.get_save_path())
 	source_loaded.emit(source)
 	parsed = parse(source)
+	refresh_descendant_flag()
 	parsed_changed.emit()
 
 
@@ -968,6 +1027,7 @@ static func _restore_statics(snapshot: Dictionary) -> void:
 	config.clear()
 	for key: String in (snapshot.get("config") as Dictionary):
 		config.set(key, snapshot.get("config").get(key))
+	refresh_descendant_flag()
 
 
 static var _override_entry_cache: Dictionary = {}
@@ -990,6 +1050,8 @@ static func parse_override_entry(text: String) -> Dictionary:
 	var entry: Dictionary = container.get("__override__", {})
 	entry.erase("_classes")
 	entry.erase("_variations")
+	entry.erase(DESCENDANTS_KEY)
+	entry.erase(VARS_KEY)
 	if _override_entry_cache.size() > 512:
 		_override_entry_cache.clear()
 	_override_entry_cache.set(text, entry)
@@ -1020,14 +1082,19 @@ static func parse_paths(paths: PackedStringArray) -> Dictionary[String, Dictiona
 	return parse_all(gathered)
 
 
-## Every method that takes a single path and loads a resource from it, so a
-## [code]@resources[/code] entry can name one. Derived from the registry, in method order.
 static func resource_methods() -> PackedStringArray:
 	var result: PackedStringArray = []
 	for method: GdssMethod in GDSS._get_gdss_methods().values():
-		if method.parameters.size() != 1:
+		if method.parameters.is_empty():
 			continue
-		if method.parameters.get(0).type == GdssMethod.ParamType.STRING:
+		if method.parameters.get(0).type != GdssMethod.ParamType.STRING:
+			continue
+		var callable_with_path: bool = true
+		for i: int in range(1, method.parameters.size()):
+			if not method.parameters.get(i).optional:
+				callable_with_path = false
+				break
+		if callable_with_path:
 			result.append(method.method_name)
 	result.sort()
 	return result
@@ -1140,6 +1207,7 @@ func _check_separator_mix(source: String, errors: Array[Array]) -> void:
 
 
 static func parse_all(sources: PackedStringArray) -> Dictionary[String, Dictionary]:
+	has_descendant_rules = false
 	globals.clear()
 	_global_defaults.clear()
 	_instance_defaults.clear()
@@ -1171,15 +1239,22 @@ static func parse_all(sources: PackedStringArray) -> Dictionary[String, Dictiona
 	for selector: String in result:
 		_resolve_base_composite_patches(result.get(selector))
 	GDSS.reset_config()
+	for key: String in global_overrides:
+		globals.set(key, global_overrides.get(key))
 	return result
 
 
 static func _accumulate_globals(source: String) -> Dictionary:
 	var local_vars: Dictionary = {}
 	var known_states: PackedStringArray = _get_known_states()
+	var depth: int = 0
 	for line: String in source.split("\n"):
 		var stripped: String = _strip_line_comment(line.strip_edges())
 		if stripped.is_empty():
+			continue
+		var line_depth: int = depth
+		depth += stripped.count("{") - stripped.count("}")
+		if line_depth > 0 or depth > 0:
 			continue
 		var gm: RegExMatch = _re_global.search(stripped)
 		if gm:
@@ -1350,7 +1425,7 @@ static func _accumulate_blocks(blocks: Array, known_states: PackedStringArray) -
 			for entry: Dictionary in block.get("entries"):
 				var value: RegExMatch = _re_resource_value.search(str(entry.get("value_str")).strip_edges())
 				if value != null:
-					resources.set(entry.get("key"), {"method": value.get_string(1), "path": value.get_string(2)})
+					resources.set(entry.get("key"), {"method": value.get_string(1), "path": value.get_string(2), "args": value.get_string(3)})
 		else:
 			for entry: Dictionary in block.get("entries"):
 				meta.set(entry.get("key"), _parse_meta_value(entry.get("value_str")))
@@ -1402,6 +1477,9 @@ static func _substitute_globals(tokens: Array[String], local_vars: Dictionary) -
 				result.append(str(entry.get("method")))
 				result.append("(")
 				result.append("\"%s\"" % entry.get("path"))
+				for part: String in str(entry.get("args", "")).split(",", false):
+					result.append(",")
+					result.append(part.strip_edges())
 				result.append(")")
 				continue
 			if local_vars.has(key):
@@ -1417,6 +1495,8 @@ static func _substitute_globals(tokens: Array[String], local_vars: Dictionary) -
 			if _instance_defaults.has(key):
 				result.append("__gdss_instance__" + key)
 				continue
+			result.append("__gdss_local__" + key)
+			continue
 		result.append(token)
 	return result
 
@@ -1430,9 +1510,14 @@ static func _collect_selector_group(tokens: Array[String], pos: int, known_state
 		if token == ",":
 			pos += 1
 			continue
-		if token == ":":
+		if token == ":" or token == "::":
 			var next: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
-			selectors.append(":" + next)
+			selectors.append(token + next)
+			pos += 2
+			continue
+		if token == ">" or token == ">>":
+			var next: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
+			selectors.append(token + next)
 			pos += 2
 			continue
 		selectors.append(token)
@@ -1444,7 +1529,7 @@ static func _tokenize(source: String) -> Array[String]:
 	var tokens: Array[String] = []
 	for line: String in source.split("\n"):
 		var stripped: String = line.strip_edges()
-		if stripped.begins_with("@global") or stripped.begins_with("@instance") or stripped.begins_with("var "):
+		if stripped.begins_with("@global") or stripped.begins_with("@instance"):
 			continue
 		stripped = _strip_line_comment(stripped)
 		if stripped.is_empty():
@@ -1461,11 +1546,21 @@ static func _tokenize(source: String) -> Array[String]:
 				in_quote = true
 				quote_char = ch
 				current += ch
+			elif ch == ":" and current.strip_edges().is_empty() and not tokens.is_empty() and tokens.back() == ":":
+				tokens.set(tokens.size() - 1, "::")
 			elif ch in ["{", "}", ":", ",", "(", ")"]:
 				if not current.strip_edges().is_empty():
 					tokens.append(current.strip_edges())
 					current = ""
 				tokens.append(ch)
+			elif ch == ">":
+				if not current.strip_edges().is_empty():
+					tokens.append(current.strip_edges())
+					current = ""
+				if not tokens.is_empty() and tokens.get(tokens.size() - 1) == ">":
+					tokens.set(tokens.size() - 1, ">>")
+				else:
+					tokens.append(">")
 			elif ch == " " or ch == "\t" or ch == ";":
 				if not current.strip_edges().is_empty():
 					tokens.append(current.strip_edges())
@@ -1478,8 +1573,6 @@ static func _tokenize(source: String) -> Array[String]:
 
 
 static func _ensure_selector(result: Dictionary, selector: String, _known_states: PackedStringArray) -> void:
-	# States are created lazily by _set_prop / _inherit, so an entry no longer carries ~70
-	# empty state dicts. Unstyled states resolve via "all"/default.
 	if result.has(selector):
 		return
 	result.set(selector, {"all": {}, "_classes": {}})
@@ -1493,6 +1586,17 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 		
 		var next: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
 		var next2: String = tokens.get(pos + 2) if pos + 2 < tokens.size() else ""
+		
+		if token == "var" and next2 == ":" and not next.is_empty():
+			if parent_selector.is_empty():
+				var skip: Array = _consume_value(tokens, pos + 3, known_states)
+				pos = skip.get(1)
+				continue
+			_ensure_selector(result, parent_selector, known_states)
+			var declared: Array = _consume_value(tokens, pos + 3, known_states)
+			_get_vars_container(result, parent_selector).set(next, declared.get(0))
+			pos = declared.get(1)
+			continue
 		
 		var is_comma_group: bool = _has_comma_before_brace(tokens, pos)
 		
@@ -1508,6 +1612,12 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 					if not parent_selector.is_empty():
 						_ensure_selector(result, parent_selector, known_states)
 						_parse_props_into(block_tokens, 0, result, parent_selector, state, known_states)
+				elif raw_selector.begins_with(">"):
+					if not parent_selector.is_empty():
+						var desc_container: Dictionary = _get_descendant_container(result, parent_selector)
+						_ensure_selector(desc_container, raw_selector, known_states)
+						_parse_block(block_tokens, 0, desc_container, raw_selector, known_states, true)
+						has_descendant_rules = true
 				else:
 					var child_container: Dictionary = _get_child_container(result, parent_selector)
 					_ensure_selector(child_container, raw_selector, known_states)
@@ -1517,39 +1627,55 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 			pos = block_end
 			continue
 		
-		# Event block: name(...) { } - told from a state by the parens, keyed by event name.
+		if token == ">" or token == ">>":
+			if parent_selector.is_empty() or next.is_empty() or next == "{":
+				var stray: int = pos + 1 if next == "{" else pos + 2
+				if stray < tokens.size() and tokens.get(stray) == "{":
+					pos = _find_block_end(tokens, stray + 1)
+				else:
+					pos += 1
+				continue
+			var desc_key: String = token + next
+			var after: String = tokens.get(pos + 2) if pos + 2 < tokens.size() else ""
+			var desc_container: Dictionary = _get_descendant_container(result, parent_selector)
+			_ensure_selector(desc_container, desc_key, known_states)
+			has_descendant_rules = true
+			if after == "{":
+				pos = _parse_block(tokens, pos + 3, desc_container, desc_key, known_states, true)
+			elif after == ":" and pos + 4 < tokens.size() and tokens.get(pos + 4) == "{":
+				pos = _parse_props_into(tokens, pos + 5, desc_container, desc_key, tokens.get(pos + 3).to_lower(), known_states)
+			else:
+				pos += 2
+			continue
+		
 		if next == "(":
 			var close: int = pos + 2
 			while close < tokens.size() and tokens.get(close) != ")":
 				close += 1
 			if not parent_selector.is_empty() and close + 1 < tokens.size() and tokens.get(close + 1) == "{":
 				_ensure_selector(result, parent_selector, known_states)
-				pos = _parse_props_into(tokens, close + 2, result, parent_selector, token.to_lower(), known_states)
+				pos = _parse_props_into(tokens, close + 2, result, parent_selector, token + "()", known_states)
 			else:
 				pos = close + 1
 			continue
 		
-		if next == ":" and next2 != "" and next2 != "{" and pos + 3 < tokens.size() and tokens.get(pos + 3) == "{":
-			# "%Variation" targets a node's theme_type_variation; a prefix-less name is a
-			# regular gdss class (applied via gdss_classes / GDSS.add_class).
+		if (next == ":" or next == "::") and next2 != "" and next2 != "{" and pos + 3 < tokens.size() and tokens.get(pos + 3) == "{":
 			var is_variation: bool = token.begins_with("%") and not parent_selector.is_empty()
 			var child_name: String = token.substr(1) if is_variation else token
 			var child_container: Dictionary = _get_variation_container(result, parent_selector) if is_variation else _get_child_container(result, parent_selector)
 			_ensure_selector(child_container, child_name, known_states)
-			pos = _parse_props_into(tokens, pos + 4, child_container, child_name, next2.to_lower(), known_states)
+			pos = _parse_props_into(tokens, pos + 4, child_container, child_name, next.trim_prefix(":") + next2.to_lower(), known_states)
 			continue
 		
-		if token == ":" and next2 == "{":
+		if (token == ":" or token == "::") and next2 == "{":
 			if not parent_selector.is_empty():
 				_ensure_selector(result, parent_selector, known_states)
-				pos = _parse_props_into(tokens, pos + 3, result, parent_selector, next.to_lower(), known_states)
+				pos = _parse_props_into(tokens, pos + 3, result, parent_selector, token.trim_prefix(":") + next.to_lower(), known_states)
 			else:
 				pos += 3
 			continue
 		
 		if next == "{":
-			# "%Variation" targets a node's theme_type_variation; a prefix-less name is a
-			# regular gdss class (applied via gdss_classes / GDSS.add_class).
 			var is_variation: bool = token.begins_with("%") and not parent_selector.is_empty()
 			var child_name: String = token.substr(1) if is_variation else token
 			var child_container: Dictionary = _get_variation_container(result, parent_selector) if is_variation else _get_child_container(result, parent_selector)
@@ -1582,14 +1708,28 @@ static func _get_child_container(result: Dictionary, parent_selector: String) ->
 	return result.get(parent_selector).get("_classes")
 
 
-# Container for theme-type-variation blocks ("/FlatButton { }"), separate from "_classes"
-# so variations auto-apply from a node's theme_type_variation.
 static func _get_variation_container(result: Dictionary, parent_selector: String) -> Dictionary:
 	if parent_selector.is_empty():
 		return result
 	if not result.get(parent_selector).has("_variations"):
 		result.get(parent_selector).set("_variations", {})
 	return result.get(parent_selector).get("_variations")
+
+
+static func _get_vars_container(result: Dictionary, parent_selector: String) -> Dictionary:
+	if parent_selector.is_empty():
+		return {}
+	if not result.get(parent_selector).has(VARS_KEY):
+		result.get(parent_selector).set(VARS_KEY, {})
+	return result.get(parent_selector).get(VARS_KEY)
+
+
+static func _get_descendant_container(result: Dictionary, parent_selector: String) -> Dictionary:
+	if parent_selector.is_empty():
+		return result
+	if not result.get(parent_selector).has(DESCENDANTS_KEY):
+		result.get(parent_selector).set(DESCENDANTS_KEY, {})
+	return result.get(parent_selector).get(DESCENDANTS_KEY)
 
 
 static func _has_comma_before_brace(tokens: Array[String], pos: int) -> bool:
@@ -1633,6 +1773,18 @@ static func _parse_props_into(tokens: Array[String], pos: int, result: Dictionar
 		var next: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
 		var next2: String = tokens.get(pos + 2) if pos + 2 < tokens.size() else ""
 		
+		if (token == ">" or token == ">>") and next2 == "{" and not next.is_empty():
+			var desc_container: Dictionary = _get_descendant_container(result, selector)
+			var desc_key: String = token + next
+			_ensure_selector(desc_container, desc_key, known_states)
+			has_descendant_rules = true
+			pos = _parse_props_into(tokens, pos + 3, desc_container, desc_key, ANCESTOR_STATE_PREFIX + state, known_states)
+			continue
+		
+		if next == "{":
+			pos = _find_block_end(tokens, pos + 2)
+			continue
+		
 		if next == ":":
 			if next2 != "" and next2 != "{":
 				var consumed: Array = _consume_value(tokens, pos + 2, known_states)
@@ -1653,11 +1805,13 @@ static func _consume_value(tokens: Array[String], pos: int, known_states: Packed
 		var t: String = tokens.get(pos)
 		if t == "{" or t == "}":
 			break
+		if t == ">" or t == ">>":
+			break
+		if t == "var" and not parts.is_empty() and pos + 2 < tokens.size() and tokens.get(pos + 2) == ":":
+			break
 		var lookahead: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
 		var lookahead2: String = tokens.get(pos + 2) if pos + 2 < tokens.size() else ""
 		if lookahead == "(":
-			# "name(...)" is a method call only when it STARTS the value; later it begins the next
-			# statement (e.g. an on_show() block), so end this value here.
 			if parts.is_empty():
 				if t == "calc":
 					return _parse_calc(tokens, pos)
@@ -1667,7 +1821,7 @@ static func _consume_value(tokens: Array[String], pos: int, known_states: Packed
 			break
 		if lookahead == ",":
 			break
-		if lookahead == ":" and (lookahead2 == "{" or known_states.has(lookahead2.to_lower())):
+		if lookahead == "::" or (lookahead == ":" and (lookahead2 == "{" or known_states.has(lookahead2.to_lower()))):
 			parts.append(t)
 			pos += 1
 			break
@@ -1793,14 +1947,17 @@ static func _calc_factor(state: Dictionary) -> Variant:
 
 static func _inherit(result: Dictionary, child: String, parent_data: Dictionary) -> void:
 	for state: String in parent_data:
-		if state == "_classes" or state == "_variations":
+		if state == "_classes" or state == "_variations" or state == DESCENDANTS_KEY or state == VARS_KEY:
 			continue
 		if not parent_data.get(state) is Dictionary:
 			continue
-		# States aren't pre-created, so create the child's on demand to keep inheriting.
 		if not result.get(child).has(state):
 			result.get(child).set(state, {})
 		for prop: String in parent_data.get(state):
+			if prop == "transition_time":
+				result.get(child).get(state).set(prop, _merge_scoped_time(
+					parent_data.get(state).get(prop), result.get(child).get(state).get(prop)))
+				continue
 			if not result.get(child).get(state).has(prop):
 				result.get(child).get(state).set(prop, parent_data.get(state).get(prop))
 
@@ -1808,6 +1965,9 @@ static func _inherit(result: Dictionary, child: String, parent_data: Dictionary)
 static func _parse_value(parts: Array[String]) -> Variant:
 	if parts.is_empty():
 		return ""
+	var scoped: Variant = _scoped_duration(parts)
+	if scoped != null:
+		return scoped
 	if parts.size() == 4:
 		var all_numeric: bool = true
 		var all_int_resolvable: bool = true
@@ -1819,7 +1979,7 @@ static func _parse_value(parts: Array[String]) -> Variant:
 		if all_numeric:
 			return Vector4i(int(parts.get(0)), int(parts.get(1)), int(parts.get(2)), int(parts.get(3)))
 		if all_int_resolvable:
-			return {"__gdss_composite4__": [parts[0], parts[1], parts[2], parts[3]]}
+			return {"__gdss_composite4__": [parts.get(0), parts.get(1), parts.get(2), parts.get(3)]}
 	if parts.size() == 2:
 		var both_numeric: bool = true
 		var both_float_resolvable: bool = true
@@ -1840,6 +2000,9 @@ static func _parse_value(parts: Array[String]) -> Variant:
 			return false
 		if token.begins_with("#") and Color.html_is_valid(token):
 			return Color.html(token)
+		var angle: Variant = _angle_literal(token)
+		if angle != null:
+			return angle
 		if token.is_valid_int():
 			return int(token)
 		if token.is_valid_float():
@@ -1848,7 +2011,64 @@ static func _parse_value(parts: Array[String]) -> Variant:
 	return " ".join(parts)
 
 
+static func _scoped_duration(parts: Array[String]) -> Variant:
+	if parts.size() != 2 or not _is_numeric_token(parts.get(0)):
+		return null
+	var listed: String = parts.get(1)
+	var quoted: bool = (listed.begins_with("\"") and listed.ends_with("\"")) \
+		or (listed.begins_with("'") and listed.ends_with("'"))
+	if not quoted or listed.length() < 2:
+		return null
+	var seconds: float = float(_angle_literal(parts.get(0)) if _angle_literal(parts.get(0)) != null else parts.get(0).to_float())
+	var map: Dictionary = {}
+	for name: String in listed.substr(1, listed.length() - 2).split(" ", false):
+		map.set(resolve_property(name.strip_edges()), seconds)
+	return null if map.is_empty() else {SCOPED_TIME_KEY: map}
+
+
+static func _angle_literal(token: String) -> Variant:
+	for suffix: String in ["deg", "rad"]:
+		if not token.ends_with(suffix):
+			continue
+		var number: String = token.substr(0, token.length() - suffix.length())
+		if number.is_empty() or not number.is_valid_float():
+			continue
+		return deg_to_rad(float(number)) if suffix == "deg" else float(number)
+	return null
+
+
+static func _is_numeric_token(token: String) -> bool:
+	return token.is_valid_float() or _angle_literal(token) != null
+
+
+const DEPRECATED_PROPERTIES: Dictionary[String, String] = {
+	"font_skew": "char_skew",
+	"font_skew_x": "char_skew_x",
+	"font_skew_y": "char_skew_y",
+}
+
+static var _deprecation_notices: Dictionary[String, bool] = {}
+
+const SCOPED_TIME_KEY: String = "__gdss_scoped_time__"
+const SCOPED_TIME_ANY: String = "*"
+
+
+static func resolve_property(name: String) -> String:
+	return DEPRECATED_PROPERTIES.get(name, name)
+
+
+static func _resolve_deprecated(name: String, line: int) -> String:
+	if not DEPRECATED_PROPERTIES.has(name):
+		return name
+	var replacement: String = DEPRECATED_PROPERTIES.get(name)
+	if not _deprecation_notices.has(name):
+		_deprecation_notices.set(name, true)
+		push_warning("[GDSS] '%s' is deprecated, use '%s' instead (line %d)." % [name, replacement, line + 1])
+	return replacement
+
+
 static func _set_prop(result: Dictionary, selector: String, state: String, prop: String, value: Variant) -> void:
+	prop = resolve_property(prop)
 	if not result.has(selector):
 		return
 	if not result.get(selector).has(state):
@@ -1865,18 +2085,38 @@ static func _set_prop(result: Dictionary, selector: String, state: String, prop:
 				GDSS.Type.CURSOR, GDSS.Type.TRANSITION_TYPE, GDSS.Type.TRANSITION_FUNC:
 					value = (value as String).to_upper()
 		elif registered.type == GDSS.Type.VECTOR2 and (value is int or value is float):
-			# Single-value shorthand splats to both components (transform_scale: 1.1).
 			value = Vector2(float(value), float(value))
 		elif registered.type == GDSS.Type.COMPOSITE4 and (value is int or value is float):
 			value = Vector4i(int(value), int(value), int(value), int(value))
+	if prop == "transition_time":
+		value = _merge_scoped_time(result.get(selector).get(state).get(prop), value)
 	result.get(selector).get(state).set(prop, value)
+
+
+static func _merge_scoped_time(existing: Variant, incoming: Variant) -> Variant:
+	if incoming == null:
+		return existing
+	if existing == null:
+		return incoming
+	var existing_scoped: bool = existing is Dictionary and (existing as Dictionary).has(SCOPED_TIME_KEY)
+	var incoming_scoped: bool = incoming is Dictionary and (incoming as Dictionary).has(SCOPED_TIME_KEY)
+	if not existing_scoped and not incoming_scoped:
+		return incoming
+	var map: Dictionary = {}
+	if existing_scoped:
+		map = (existing.get(SCOPED_TIME_KEY) as Dictionary).duplicate()
+	elif existing is int or existing is float:
+		map.set(SCOPED_TIME_ANY, float(existing))
+	if incoming_scoped:
+		map.merge(incoming.get(SCOPED_TIME_KEY) as Dictionary, true)
+	elif incoming is int or incoming is float:
+		map.set(SCOPED_TIME_ANY, float(incoming))
+	return {SCOPED_TIME_KEY: map}
 
 
 static func _fold_composite_component(container: Dictionary, parent_prop: String, index: int, value: Variant) -> void:
 	var existing: Variant = container.get(parent_prop)
 	var parent: GdssProp = GDSS.get_registry().property_list.get(parent_prop)
-	# Color parents fold whole values per side; every other parent packs numbers, so a
-	# dictionary value there is a method call in a slot that cannot hold one.
 	var is_color: bool = existing is Color \
 		or (existing is Dictionary and (existing as Dictionary).has(COLOR4_KEY)) \
 		or (parent != null and parent.type == GDSS.Type.COLOR)
@@ -1894,14 +2134,10 @@ static func _fold_composite_component(container: Dictionary, parent_prop: String
 		if existing is Dictionary and (existing as Dictionary).has(COLOR4_KEY):
 			sides = (existing as Dictionary).get(COLOR4_KEY)
 		else:
-			# Unnamed sides keep the shorthand: "border_color: RED" plus "border_color_top: BLUE"
-			# leaves three red sides.
 			sides = [existing, existing, existing, existing]
 		sides.set(index, value)
 		container.set(parent_prop, {COLOR4_KEY: sides})
 		return
-	# Vector2 parents fold with float components, four-component ones stay int. Decide from
-	# the existing value so a patch onto a resolved base picks the right shape.
 	var is_vec2: bool = existing is Vector2 \
 		or (existing is Dictionary and (existing as Dictionary).has("__gdss_composite2__")) \
 		or (parent != null and parent.type == GDSS.Type.VECTOR2)
@@ -1944,7 +2180,7 @@ static func _resolve_base_composite_patches(selector_entry: Dictionary) -> void:
 	if all_dict is Dictionary:
 		_fold_state_patches(all_dict as Dictionary, {})
 	for state_key: String in selector_entry:
-		if state_key == "all" or state_key == "_classes" or state_key == "_variations":
+		if state_key == "all" or state_key == "_classes" or state_key == "_variations" or state_key == DESCENDANTS_KEY or state_key == VARS_KEY:
 			continue
 		var sd: Variant = selector_entry.get(state_key)
 		if sd is Dictionary:
@@ -1961,7 +2197,6 @@ static func _fold_state_patches(state_dict: Dictionary, base_all: Dictionary) ->
 		if base_val == null:
 			var prop: GdssProp = GDSS.get_registry().property_list.get(prop_name)
 			base_val = prop.get_default_value() if prop != null else Vector4i.ZERO
-		# Keyed by the real property name so the fold can still see the parent's type.
 		var scratch: Dictionary = {prop_name: base_val if not base_val is Dictionary else (base_val as Dictionary).duplicate(true)}
 		for index: Variant in patch:
 			_fold_composite_component(scratch, prop_name, int(index), patch.get(index))
