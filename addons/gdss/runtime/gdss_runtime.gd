@@ -38,6 +38,7 @@ func _ready() -> void:
 			GDSS.set_scheme(default_scheme)
 	_last_modified = GdssStorage.get_latest_modified()
 	get_tree().node_added.connect(_on_node_added)
+	get_tree().node_removed.connect(_on_node_removed)
 	_bind_tree.bind(get_tree().root).call_deferred()
 	if Engine.is_editor_hint() and OS.is_debug_build() and Engine.has_singleton(&"EditorInterface"):
 		var fs: Object = Engine.get_singleton(&"EditorInterface").call(&"get_resource_filesystem")
@@ -86,7 +87,7 @@ func _parse_sources() -> Dictionary:
 			break
 	if not has_content:
 		return {}
-	var parsed_data: Dictionary = GdssStylesheet.parse_paths(GdssStorage.get_save_paths())
+	var parsed_data: Dictionary = GdssParser.parse_paths(GdssStorage.get_save_paths())
 	if OS.is_debug_build() and not Engine.is_editor_hint():
 		GdssStorage.write_cache(parsed_data, GdssStylesheet._global_defaults, GdssStylesheet._instance_defaults, GdssStylesheet._local_vars, GdssStylesheet.schemes, GdssStylesheet.meta, GdssStylesheet.resources, GdssStylesheet.config)
 	return {
@@ -124,7 +125,7 @@ func _reload_parsed() -> void:
 	var data: Dictionary = _load_bundle()
 	if not data.has("parsed"):
 		return
-	GdssStylesheet._override_entry_cache.clear()
+	GdssParser._override_entry_cache.clear()
 	var raw: Variant = data.get("parsed")
 	if not raw is Dictionary:
 		return
@@ -171,7 +172,7 @@ func _refresh_all_styleboxes() -> void:
 			continue
 		stylebox.reapply()
 		if stylebox == GdssNodeBinder.get_primary_stylebox(item):
-			_connect_event_signals(item)
+			GdssNodeBinder.sync_event_signals(item)
 		if item is CanvasItem:
 			(item as CanvasItem).queue_redraw()
 
@@ -240,8 +241,23 @@ func _bind_tree(node: Node) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if node is CanvasItem or node is Window:
-		_try_bind(node)
+	if not (node is CanvasItem or node is Window):
+		return
+	if GdssStylesheet.has_descendant_rules and not Engine.is_editor_hint() and GdssNodeBinder.is_bound(node):
+		GdssNodeBinder.reposition(node)
+	_try_bind(node)
+
+
+func _on_node_removed(node: Node) -> void:
+	if not GdssNodeBinder.is_bound(node):
+		return
+	if not Engine.is_editor_hint():
+		for stylebox: GdssStylebox in GdssNodeBinder.get_styleboxes(node):
+			stylebox._free_gpu_ci()
+	if node.is_queued_for_deletion():
+		GdssNodeBinder.purge(node.get_instance_id())
+	else:
+		_pending_purge.set(node.get_instance_id(), 0)
 
 
 func _try_bind(canvas_item: Node) -> void:
@@ -250,56 +266,10 @@ func _try_bind(canvas_item: Node) -> void:
 		return
 	if not GDSS.resolve_mode(canvas_item):
 		if GdssNodeBinder.is_bound(canvas_item):
-			_disconnect_node_signals(canvas_item)
 			GdssNodeBinder.unbind(canvas_item)
 		else:
 			GdssNodeBinder.detach_foreign_styleboxes(canvas_item, node_type)
 		return
 	GdssNodeBinder.bind(canvas_item, true, node_type)
 	node_type.update_state(canvas_item)
-	var exit_cb: Callable = _on_styled_node_exited.bind(canvas_item.get_instance_id())
-	if not canvas_item.tree_exited.is_connected(exit_cb):
-		canvas_item.tree_exited.connect(exit_cb)
-	if canvas_item.has_signal(&"visibility_changed"):
-		var vis_cb: Callable = _on_styled_visibility_changed.bind(canvas_item)
-		if not canvas_item.visibility_changed.is_connected(vis_cb):
-			canvas_item.visibility_changed.connect(vis_cb)
-			var primary: GdssStylebox = GdssNodeBinder.get_primary_stylebox(canvas_item)
-			if primary != null:
-				primary._last_visible = canvas_item.visible
-	_connect_event_signals(canvas_item)
-
-
-func _connect_event_signals(canvas_item: Node) -> void:
-	var primary: GdssStylebox = GdssNodeBinder.get_primary_stylebox(canvas_item)
-	if primary != null:
-		primary._sync_event_signals(canvas_item)
-
-
-func _disconnect_node_signals(canvas_item: Node) -> void:
-	if canvas_item.has_signal(&"visibility_changed"):
-		var vis_cb: Callable = _on_styled_visibility_changed.bind(canvas_item)
-		if canvas_item.visibility_changed.is_connected(vis_cb):
-			canvas_item.visibility_changed.disconnect(vis_cb)
-	var primary: GdssStylebox = GdssNodeBinder.get_primary_stylebox(canvas_item)
-	if primary != null:
-		primary._clear_event_signals(canvas_item)
-
-
-func _on_styled_node_exited(id: int) -> void:
-	var obj: Object = instance_from_id(id)
-	if not is_instance_valid(obj):
-		GdssNodeBinder.purge(id)
-		return
-	if (obj as Node).is_queued_for_deletion():
-		GdssNodeBinder.purge(id)
-		return
-	_pending_purge.set(id, 0)
-
-
-func _on_styled_visibility_changed(canvas_item: Node) -> void:
-	if not is_instance_valid(canvas_item):
-		return
-	var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(canvas_item)
-	if stylebox != null:
-		stylebox._on_node_visibility_changed()
+	GdssNodeBinder.sync_event_signals(canvas_item)

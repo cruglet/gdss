@@ -69,6 +69,9 @@ var _style_props_dirty: bool = true
 var _props_by_name_cache: Dictionary[String, GdssProp] = {}
 var _props_by_name_dirty: bool = true
 
+var _animatable_cache: Dictionary[String, GdssProp] = {}
+var _animatable_source: Array[GdssProp] = []
+
 const _NON_STORED: PackedStringArray = [
 	"states", "icons", "font_sizes", "fonts", "constants", "colors", "theme_defaults",
 	"_states", "_icons", "_font_sizes", "_fonts", "_constants", "_colors", "_theme_defaults",
@@ -155,23 +158,41 @@ func get_props_by_name() -> Dictionary[String, GdssProp]:
 
 
 func get_default_events() -> PackedStringArray:
-	return ["item_rect_changed", "visibility_changed"]
+	return []
 
 
 func bind_canvas_item(canvas_item: Node) -> void:
-	var events: PackedStringArray = get_events()
-	events.append_array(get_default_events())
-	for event: String in events:
+	if _syncs_on_draw():
+		if not canvas_item.is_connected(&"draw", _sync_state_on_draw):
+			canvas_item.connect(&"draw", _sync_state_on_draw, CONNECT_APPEND_SOURCE_OBJECT)
+		return
+	for event: String in _state_events():
 		if not canvas_item.is_connected(event, _update_state):
 			canvas_item.connect(event, _update_state, CONNECT_APPEND_SOURCE_OBJECT)
 
 
 func unbind_canvas_item(canvas_item: Node) -> void:
-	var events: PackedStringArray = get_events()
-	events.append_array(get_default_events())
-	for event: String in events:
+	if canvas_item.is_connected(&"draw", _sync_state_on_draw):
+		canvas_item.disconnect(&"draw", _sync_state_on_draw)
+	for event: String in _state_events():
 		if canvas_item.has_signal(event) and canvas_item.is_connected(event, _update_state):
 			canvas_item.disconnect(event, _update_state)
+
+
+func _state_events() -> PackedStringArray:
+	var events: PackedStringArray = get_events()
+	events.append_array(get_default_events())
+	return events
+
+
+func _syncs_on_draw() -> bool:
+	return not is_static and not Engine.is_editor_hint() and not get_events().is_empty()
+
+
+func _sync_state_on_draw(canvas_item: Node) -> void:
+	var stylebox: GdssStylebox = GdssNodeBinder.get_stylebox(canvas_item)
+	if stylebox != null:
+		stylebox.queue_state_sync(self)
 
 
 const _TRANSFORM_PROP_NAMES: PackedStringArray = [
@@ -271,6 +292,20 @@ func get_enabled_props() -> Array[GdssProp]:
 	_props_cache = props
 	_props_dirty = false
 	return _props_cache
+
+
+func get_animatable_props() -> Dictionary[String, GdssProp]:
+	var props: Array[GdssProp] = get_enabled_props()
+	if is_same(props, _animatable_source):
+		return _animatable_cache
+	_animatable_source = props
+	_animatable_cache = {}
+	for prop: GdssProp in props:
+		match prop.type:
+			GDSS.Type.CLIP_PATH, GDSS.Type.COLOR, GDSS.Type.COMPOSITE4, GDSS.Type.FLOAT, GDSS.Type.INT, GDSS.Type.VECTOR2:
+				if not prop.name.begins_with("transition_"):
+					_animatable_cache.set(prop.name, prop)
+	return _animatable_cache
 
 
 func get_style_props() -> Array[GdssProp]:

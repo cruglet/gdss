@@ -45,7 +45,7 @@ func run(t: TC) -> void:
 	_check_config(t)
 	t.apply_fixture(FIXTURE)
 	_check_durations(t)
-	_check_instant_transitions(t)
+	await _check_instant_transitions(t)
 	_check_blur_quality(t)
 	_check_transforms(t)
 	_check_gpu_panels(t)
@@ -92,29 +92,28 @@ func _check_durations(t: TC) -> void:
 
 func _check_instant_transitions(t: TC) -> void:
 	GDSS.animations_enabled = false
-	var instant: Button = t.make_styled_button()
+	var instant: Button = await t.make_drawn_button()
 	var instant_box: GdssStylebox = GdssNodeBinder.get_primary_stylebox(instant)
 	instant.disabled = true
 	GDSS.refresh(instant)
-	t.check(instant_box._tween == null, "no tween starts while animations are off")
-	t.check(instant_box._tweened_values.is_empty(), "no tweened values are tracked")
+	t.check(instant_box._transition == null, "no transition state exists while animations are off")
 	t.check_eq(instant_box._get_val("bg_color"), Color("#ff0000"), "the state value applies instantly")
 	GdssNodeBinder.unbind(instant)
 	instant.free()
 	GDSS.animations_enabled = true
-	var animated: Button = t.make_styled_button()
+	var animated: Button = await t.make_drawn_button()
 	var animated_box: GdssStylebox = GdssNodeBinder.get_primary_stylebox(animated)
 	animated.disabled = true
 	GDSS.refresh(animated)
-	t.check(animated_box._tween != null, "a tween starts once animations are back on")
+	t.check(animated_box._transition != null, "a tween starts once animations are back on")
 	GdssNodeBinder.unbind(animated)
 	animated.free()
 	GDSS.animation_speed_scale = 0.0
-	var scaled: Button = t.make_styled_button()
+	var scaled: Button = await t.make_drawn_button()
 	var scaled_box: GdssStylebox = GdssNodeBinder.get_primary_stylebox(scaled)
 	scaled.disabled = true
 	GDSS.refresh(scaled)
-	t.check(scaled_box._tween == null, "a zero speed scale skips the tween too")
+	t.check(scaled_box._transition == null, "a zero speed scale skips the tween too")
 	GdssNodeBinder.unbind(scaled)
 	scaled.free()
 	GDSS.animation_speed_scale = 1.0
@@ -128,23 +127,23 @@ func _check_blur_quality(t: TC) -> void:
 	glass.highlight = 0.4
 	glass.saturation = 1.2
 	GDSS.blur_quality = GDSS.BlurQuality.HIGH
-	t.check(GdssStylebox._at_blur_quality(glass) == glass, "high quality keeps the authored backdrop")
+	t.check(GdssGpuRenderer.at_blur_quality(glass) == glass, "high quality keeps the authored backdrop")
 	GDSS.blur_quality = GDSS.BlurQuality.LOW
-	var low: Variant = GdssStylebox._at_blur_quality(glass)
+	var low: Variant = GdssGpuRenderer.at_blur_quality(glass)
 	t.check(low is GdssBlur and low != glass, "low quality swaps in a degraded backdrop")
 	t.check_eq((low as GdssBlur).refraction, 0.0, "low quality drops the refraction")
 	t.check_eq((low as GdssBlur).highlight, 0.0, "low quality drops the edge highlight")
 	t.check_eq((low as GdssBlur).saturation, 1.0, "low quality drops the saturation shift")
 	t.check_eq((low as GdssBlur).strength, 3.0, "low quality keeps the blur strength")
 	t.check_eq((low as GdssBlur).tint, glass.tint, "low quality keeps the tint")
-	t.check(GdssStylebox._at_blur_quality(glass) == low, "the degraded backdrop is cached per blur")
+	t.check(GdssGpuRenderer.at_blur_quality(glass) == low, "the degraded backdrop is cached per blur")
 	var plain: GdssBlur = GdssBlur.new()
 	plain.tint = Color(0.0, 0.0, 0.0, 0.2)
-	t.check(GdssStylebox._at_blur_quality(plain) == plain, "a plain blur is already its own low-quality form")
+	t.check(GdssGpuRenderer.at_blur_quality(plain) == plain, "a plain blur is already its own low-quality form")
 	GDSS.blur_quality = GDSS.BlurQuality.OFF
-	var off: Variant = GdssStylebox._at_blur_quality(glass)
+	var off: Variant = GdssGpuRenderer.at_blur_quality(glass)
 	t.check(off is Color and (off as Color) == glass.tint, "off falls back to the tint colour")
-	t.check_eq(GdssStylebox._at_blur_quality(Color.RED), Color.RED, "values that are not backdrops pass through")
+	t.check_eq(GdssGpuRenderer.at_blur_quality(Color.RED), Color.RED, "values that are not backdrops pass through")
 	GDSS.blur_quality = GDSS.BlurQuality.HIGH
 
 

@@ -174,6 +174,8 @@ static var gpu_panels: bool:
 static var _db: GdssRegistry
 static var _global_flush_scheduled: bool = false
 static var _gpu_panels: int = -1
+static var _globals_generation: int = 0
+static var _redraw_generation: int = 0
 static var _runtime: Node
 static var _scheme_tween: Tween
 
@@ -217,6 +219,7 @@ static func reset_global_var(name: String) -> void:
 
 
 static func _schedule_global_refresh() -> void:
+	_globals_generation += 1
 	if _global_flush_scheduled:
 		return
 	if Engine.get_main_loop() == null:
@@ -261,11 +264,11 @@ static func tween_global_vars(values: Dictionary, tween_time: float = 0.0, trans
 	for key: String in values:
 		from.set(key, GdssStylesheet.globals.get(key, values.get(key)))
 	var tween: Tween = (Engine.get_main_loop() as SceneTree).create_tween()
-	tween.set_trans(GdssStylebox.tween_trans(trans))
-	tween.set_ease(GdssStylebox.tween_ease(ease))
+	tween.set_trans(GdssTransition.tween_trans(trans))
+	tween.set_ease(GdssTransition.tween_ease(ease))
 	tween.tween_method(func(t: float) -> void:
 		for key: String in values:
-			GdssStylesheet.globals.set(key, _lerp_value(from.get(key), values.get(key), t))
+			GdssStylesheet.globals.set(key, GdssTransition.lerp_value(from.get(key), values.get(key), t))
 		_flush_global_refresh()
 	, 0.0, 1.0, duration)
 
@@ -302,11 +305,11 @@ static func set_scheme(name: String, tween_time: float = 0.0, trans: TransitionF
 		var current: Variant = _scheme_value(key)
 		from.set(key, current if current != null else target.get(key))
 	_scheme_tween = (Engine.get_main_loop() as SceneTree).create_tween()
-	_scheme_tween.set_trans(GdssStylebox.tween_trans(trans))
-	_scheme_tween.set_ease(GdssStylebox.tween_ease(ease))
+	_scheme_tween.set_trans(GdssTransition.tween_trans(trans))
+	_scheme_tween.set_ease(GdssTransition.tween_ease(ease))
 	_scheme_tween.tween_method(func(t: float) -> void:
 		for key: String in keys:
-			_apply_scheme_value(key, _lerp_value(from.get(key), target.get(key), t))
+			_apply_scheme_value(key, GdssTransition.lerp_value(from.get(key), target.get(key), t))
 		_flush_global_refresh()
 	, 0.0, 1.0, duration)
 	_scheme_tween.finished.connect(func() -> void:
@@ -377,21 +380,6 @@ static func on_globals_changed(callable: Callable) -> void:
 static func on_parsed_reloaded(callable: Callable) -> void:
 	if is_instance_valid(_runtime) and _runtime.has_signal(&"parsed_reloaded"):
 		_runtime.parsed_reloaded.connect(callable)
-
-
-static func _lerp_value(from_val: Variant, to_val: Variant, t: float) -> Variant:
-	if from_val is Color and to_val is Color:
-		return (from_val as Color).lerp(to_val as Color, t)
-	if from_val is Vector4i and to_val is Vector4i:
-		return Vector4i(Vector4(from_val as Vector4i).lerp(Vector4(to_val as Vector4i), t))
-	if from_val is Vector2 and to_val is Vector2:
-		return (from_val as Vector2).lerp(to_val as Vector2, t)
-	if (from_val is float or from_val is int) and (to_val is float or to_val is int):
-		var result: float = lerpf(float(from_val), float(to_val), t)
-		if from_val is int and to_val is int:
-			return int(round(result))
-		return result
-	return to_val
 
 
 static func _invalidate_texture_cache() -> void:
@@ -908,6 +896,7 @@ static func get_resource(key: String) -> Resource:
 
 
 static func _redraw_all() -> void:
+	_redraw_generation += 1
 	for stylebox: GdssStylebox in GdssNodeBinder.get_all_styleboxes():
 		stylebox._safe_redraw()
 
@@ -921,6 +910,7 @@ static func _restyle_all() -> void:
 
 static func _flush_global_refresh() -> void:
 	_global_flush_scheduled = false
+	_globals_generation += 1
 	var found_dead: bool = false
 	for stylebox: GdssStylebox in GdssNodeBinder.get_all_styleboxes():
 		var item: Node = stylebox.ref
