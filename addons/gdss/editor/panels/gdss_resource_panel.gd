@@ -34,7 +34,7 @@ func _init() -> void:
 	margin.add_child(root)
 	var header: HBoxContainer = HBoxContainer.new()
 	_filter_field = LineEdit.new()
-	_filter_field.placeholder_text = "Filter resources…"
+	_filter_field.placeholder_text = "Filter resources..."
 	_filter_field.clear_button_enabled = true
 	_filter_field.size_flags_horizontal = SIZE_EXPAND_FILL
 	_filter_field.right_icon = _icon(&"Search")

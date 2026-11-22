@@ -44,7 +44,7 @@ class GdssModeProperty extends EditorProperty:
 		var enabled: bool = GDSS.resolve_mode(node)
 		var text: String = "Effective: %s%s" % ["Enabled" if enabled else "Disabled", _resolve_source(node)]
 		if not GDSS._get_node_types().has(node.get_class()):
-			text += "\n%s has nothing to style, so this only drives its children." % node.get_class()
+			text += "\n%s has nothing to style, so this setting only affects its children." % node.get_class()
 		return text
 	
 	func _resolve_source(node: Node) -> String:
@@ -184,7 +184,7 @@ class GdssClassesProperty extends EditorProperty:
 				selected = option.item_count - 1
 		if option.item_count > 0:
 			option.add_separator()
-		option.add_item("Custom…")
+		option.add_item("Custom...")
 		option.set_item_id(option.item_count - 1, CUSTOM_ID)
 		var is_custom: bool = not value.is_empty() and selected == -1
 		var line: LineEdit = LineEdit.new()
@@ -199,19 +199,19 @@ class GdssClassesProperty extends EditorProperty:
 		row.add_child(option)
 		row.add_child(line)
 		var edit_button: Button = Button.new()
-		_apply_icon(edit_button, &"Edit", "→")
+		_apply_icon(edit_button, &"Edit", "Edit")
 		edit_button.tooltip_text = "Open this class in the GDSS editor"
 		edit_button.disabled = not existing.has(value)
 		edit_button.pressed.connect(_on_edit_in_gdss.bind(value))
 		row.add_child(edit_button)
 		var up_button: Button = Button.new()
-		_apply_icon(up_button, &"MoveUp", "↑")
+		_apply_icon(up_button, &"MoveUp", "Up")
 		up_button.tooltip_text = "Move up"
 		up_button.disabled = index == 0
 		up_button.pressed.connect(_move.bind(index, -1))
 		row.add_child(up_button)
 		var down_button: Button = Button.new()
-		_apply_icon(down_button, &"MoveDown", "↓")
+		_apply_icon(down_button, &"MoveDown", "Down")
 		down_button.tooltip_text = "Move down"
 		down_button.disabled = index == _values.size() - 1
 		down_button.pressed.connect(_move.bind(index, 1))
@@ -399,7 +399,7 @@ class GdssPreviewProperty extends EditorProperty:
 	func _init() -> void:
 		_option = OptionButton.new()
 		_option.size_flags_horizontal = SIZE_EXPAND_FILL
-		_option.tooltip_text = "Force a state to preview it in the editor. Live = follow the real state."
+		_option.tooltip_text = "Force a state to preview it in the editor. Live follows the node's real state."
 		add_child(_option)
 		add_focusable(_option)
 		_option.item_selected.connect(_on_selected)

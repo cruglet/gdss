@@ -25,7 +25,7 @@ func _ready() -> void:
 		return
 	_load_icons()
 	_search = LineEdit.new()
-	_search.placeholder_text = "Filter outline…"
+	_search.placeholder_text = "Filter outline..."
 	_search.clear_button_enabled = true
 	_search.right_icon = _get_icon(&"Search")
 	add_child(_search)

@@ -182,8 +182,8 @@ static var _scheme_tween: Tween
 
 ## Gets the value of a [b]global variable[/b] defined in GDSS.
 ## [br][br]
-## Global variables are shared across the entire environment. If the variable
-## does not exist, it returns the [param fallback] value.
+## Global variables are shared by every styled node. If the variable does not
+## exist, this returns [param fallback].
 ## [codeblock]
 ## var my_color: Color = GDSS.get_global_var("theme_accent", Color.WHITE)
 ## [/codeblock]
@@ -193,8 +193,8 @@ static func get_global_var(name: String, fallback: Variant = null) -> Variant:
 
 ## Sets the value of a [b]global variable[/b] and triggers a refresh.
 ## [br][br]
-## This updates the global state and automatically notifies any objects or
-## UI elements that are currently "listening" to or affected by this variable.
+## Styled nodes pick up the new value, and callbacks registered with
+## [method on_globals_changed] fire.
 ## [codeblock]
 ## GDSS.set_global_var("player_score", 100)
 ## [/codeblock]
@@ -229,7 +229,7 @@ static func _schedule_global_refresh() -> void:
 	_flush_global_refresh.call_deferred()
 
 
-## Returns a copy of every currently-set global variable.
+## Returns a copy of every global variable with its current value.
 static func get_global_vars() -> Dictionary:
 	return GdssStylesheet.globals.duplicate(true)
 
@@ -361,8 +361,8 @@ static func get_default_scheme() -> String:
 
 
 ## Connects [param callable] to fire whenever the active scheme changes via
-## [method set_scheme]; the callable receives the new scheme name. A convenience
-## over reaching into the runtime autoload's [code]scheme_changed[/code] signal.
+## [method set_scheme]; the callable receives the new scheme name. This saves you
+## from connecting to the runtime autoload's [code]scheme_changed[/code] signal yourself.
 static func on_scheme_changed(callable: Callable) -> void:
 	if is_instance_valid(_runtime) and _runtime.has_signal(&"scheme_changed"):
 		_runtime.scheme_changed.connect(callable)
@@ -417,9 +417,8 @@ static func _scheme_value(key: String) -> Variant:
 
 ## Assigns an [b]instance-specific override[/b] for a GDSS variable on a Node.
 ## [br][br]
-## If the [param node] is currently bound to GDSS, this function will
-## automatically apply the new value, emit change signals, and queue a redraw
-## if the node is a [CanvasItem].
+## If [param node] is bound to GDSS, the new value applies right away: change
+## signals are emitted and, for a [CanvasItem], a redraw is queued.
 ## [codeblock]
 ## GDSS.set_instance_var(enemy_sprite, "modulate_color", Color.RED)
 ## [/codeblock]
@@ -434,23 +433,23 @@ static func set_instance_var(node: Node, name: String, value: Variant) -> void:
 
 ## Retrieves the value of a variable for a [b]specific Node instance[/b].
 ## [br][br]
-## This function checks for local overrides first. If no instance-specific
-## value is found, it falls back to the default value defined in
-## [code]_instance_defaults[/code].
+## Checks the node's own overrides first. If the node has no value of its own,
+## it falls back to the default defined in [code]_instance_defaults[/code].
 ## [codeblock]
 ## var speed = GDSS.get_instance_var(self, "move_speed", 200.0)
 ## [/codeblock]
 static func get_instance_var(node: Node, name: String, fallback: Variant = null) -> Variant:
 	var id: int = node.get_instance_id()
+	var fallback_value: Variant = GdssStylesheet._instance_defaults.get(name, fallback)
 	if GdssStylesheet._instance_vars.has(id):
-		return GdssStylesheet._instance_vars.get(id).get(name, fallback)
-	return GdssStylesheet._instance_defaults.get(name, fallback)
+		return GdssStylesheet._instance_vars.get(id).get(name, fallback_value)
+	return fallback_value
 
 
 ## Resolves the [b]effective value[/b] GDSS uses for [param name] on [param node],
 ## following the same precedence as styling: a per-node instance override first,
 ## then the live global value, then the instance and global defaults, falling back
-## to [param fallback]. Saves the caller from knowing whether [param name] is a
+## to [param fallback]. The caller doesn't need to know whether [param name] is a
 ## global or an instance variable.
 ## [codeblock]
 ## var accent: Color = GDSS.get_var(my_button, "theme_accent", Color.WHITE)
@@ -638,7 +637,7 @@ static func get_override_text(node: Node) -> String:
 
 ## Stores per-node style overrides as freeform GDSS text (property lines, with
 ## optional [code]:state { }[/code] blocks) and reapplies the node's style. The
-## overrides layer on top of everything else - base type, variation, and classes.
+## overrides layer on top of the base type, variation, and classes.
 ## Methods, [code]$variables[/code], and [code]calc()[/code] all work. An empty
 ## string removes the overrides.
 ## [codeblock]
@@ -662,8 +661,8 @@ static func get_prop_overrides(node: Node) -> Dictionary:
 
 
 ## Sets a single per-node property override with a final value (no parsing) and
-## reapplies the node's style. Coexists with classes/variations but not with
-## text-form overrides - clear those first.
+## reapplies the node's style. Works alongside classes and variations, but not
+## with text-form overrides; clear those first.
 ## [codeblock]
 ## GDSS.set_prop_override(my_button, "corner_radius", Vector4i(16, 16, 16, 16))
 ## [/codeblock]

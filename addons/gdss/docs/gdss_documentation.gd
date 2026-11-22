@@ -1,41 +1,41 @@
 class_name GDSSDocumentation
 extends Object
-## Here is a handy reference sheet for GDSS.
+## A reference sheet for GDSS.
 
 ## To enable GDSS, select a themable node and find the [b]GDSS[/b] mode dropdown under the "Theme"
 ## property group. It works like [enum Node.ProcessMode]:[br]
-## • [b]Enable[/b] - always style this node.[br]
-## • [b]Disable[/b] - never style this node.[br]
-## • [b]Inherit[/b] (default) - follow the nearest ancestor that is explicitly Enabled or Disabled.[br][br]
+## - [b]Enable[/b]: always style this node.[br]
+## - [b]Disable[/b]: never style this node.[br]
+## - [b]Inherit[/b] (default): follow the nearest ancestor that is explicitly Enabled or Disabled.[br][br]
 ## Because of Inherit, you can set one container to [b]Enable[/b] and leave its children on Inherit to
-## style an entire subtree at once, and newly instantiated or reparented nodes adopt the GDSS state of
+## style a whole subtree at once. Newly instantiated or reparented nodes take the GDSS state of
 ## wherever they land. A dimmed line under the dropdown shows the resolved "Effective" state and where it
-## comes from. With nothing set anywhere, GDSS stays off (configurable via
+## comes from. With nothing set anywhere, GDSS stays off (you can change this in
 ## [code]Project Settings > Gdss > Binding > Root Default[/code]).[br][br]
-## From code you can drive this with [method GDSS.set_gdss_mode], [method GDSS.enable_gdss],
-## [method GDSS.disable_gdss], and query it with [method GDSS.is_gdss_enabled].
+## From code, set the mode with [method GDSS.set_gdss_mode], [method GDSS.enable_gdss] or
+## [method GDSS.disable_gdss], and check it with [method GDSS.is_gdss_enabled].
 var HowToEnable: GDSSDocumentation
 
-## GDSS stylesheets are saved as plain-text [b].tgdss[/b] files, which are ideal for version control and
-## work directly with the built-in editor.[br][br]
-## When you export your project, GDSS automatically compiles the active stylesheet into a compact binary
-## [b].gdssc[/b] artifact that ships in the build and is read at runtime - you don't manage that file
-## yourself (it is regenerated on save and injected into exports).[br][br]
+## GDSS stylesheets are plain-text [b].tgdss[/b] files, so they work well with version control and
+## open directly in the built-in editor.[br][br]
+## When you export your project, GDSS compiles the active stylesheet into a compact binary
+## [b].gdssc[/b] file that ships in the build and is read at runtime. You don't manage that file
+## yourself: it is regenerated on save and injected into exports.[br][br]
 ## Switch the active stylesheet from the editor's [b]File[/b] menu (New, Open, Open Recent, Save As,
-## Rename) or via [code]Project > Project Settings > Gdss > Storage > Save Path[/code]. Only one
+## Rename) or in [code]Project > Project Settings > Gdss > Storage > Save Path[/code]. Only one
 ## stylesheet is loaded at a time.
 var FileFormat: GDSSDocumentation
 
-## The syntax for GDSS is similar to CSS, with some Godot elements mixed in.[br][br]
-## You start by declaring any themable node (See [member SupportedNodes]):
+## GDSS syntax is similar to CSS, with some Godot elements mixed in.[br][br]
+## Start by declaring any themable node (see [member SupportedNodes]):
 ## [codeblock]
 ##
 ## Button {
 ##
 ## }
 ## [/codeblock][br]
-## Then, you can enter any of that node's theme properties. To see a list, you can hit [kbd]Ctrl+Space[/kbd] on an empty line or begin typing.[br]
-## This can look something like:
+## Then enter any of that node's theme properties. To see a list, press [kbd]Ctrl+Space[/kbd] on an empty line or start typing.[br]
+## For example:
 ## [codeblock]
 ## Button {
 ##     bg_color: BLACK
@@ -44,9 +44,9 @@ var FileFormat: GDSSDocumentation
 ##     font_size: 16
 ## }
 ## [/codeblock]
-## As you can see, the property name is defined first, followed by a colon, then the value.[br][br]
-## Some nodes have "states" or alternate styleboxes, these can be seen by inserting a [code]:[/code]
-## in a block (recommended) or after a node declaration:
+## Each line is the property name, a colon, then the value.[br][br]
+## Some nodes have "states", or alternate styleboxes. You reach them with a [code]:[/code]
+## inside a block (recommended) or after a node declaration:
 ## [codeblock]
 ## Button {
 ##     bg_color: RED
@@ -64,17 +64,17 @@ var FileFormat: GDSSDocumentation
 ##     border_color: ORANGE
 ## }
 ## [/codeblock]
-## Any block that is inside/below another will inherit its ancestor's properties.
-## So in the code snippets above, the hover state will have a bg_color of [b]RED[/b] [u]and[/u] a
+## A block nested inside another inherits its ancestor's properties.
+## So in both snippets above, the hover state has a bg_color of [b]RED[/b] [u]and[/u] a
 ## border_color of [b]ORANGE[/b]. [br][br]
-## You can also define variables, too. There are three main types of variables: [code]local[/code],
-## [code]instance[/code], and [code]global[/code]. You can define them in the top scope like you would a property:
+## You can also define variables. There are three kinds: [code]local[/code],
+## [code]instance[/code], and [code]global[/code]. Define them in the top scope the way you would a property:
 ## [codeblock]
 ## var border_col: "#444"
 ## @instance var corner_rad: 8
 ## @global var accent_col: CYAN
 ## [/codeblock]
-## You can use these variables on any property with the same type. These must be prefixed with a [code]$[/code]:
+## Use a variable on any property of the same type by prefixing its name with [code]$[/code]:
 ## [codeblock]
 ## Button {
 ##     bg_color: $accent_col
@@ -83,14 +83,14 @@ var FileFormat: GDSSDocumentation
 ##     font_size: 16
 ## }
 ## [/codeblock]
-## The difference in these variables is how they are modified from GDScript:[br][br]
-## • [b]Local[/b] variables only exist in GDSS. These should be used when you want to be
-## able to easily tweak and modify values without having to worry about updating them from GDScript.[br][br]
-## • [b]Instance[/b] variables can be set individually per-node instance, so you can have two [Button]s
-## sharing the same "style" definition with different appearances (See [method GDSS.get_instance_var] and [method GDSS.set_instance_var]).[br][br]
-## • [b]Global[/b] variables affect every node instance (See [method GDSS.get_global_var] and [method GDSS.set_global_var]).[br][br]
+## The three kinds differ in how GDScript can change them:[br][br]
+## - [b]Local[/b] variables only exist in GDSS. Use them for values you want to tweak in the
+## stylesheet without having to keep them updated from GDScript.[br][br]
+## - [b]Instance[/b] variables can be set per node instance, so two [Button]s that share the
+## same style definition can still look different (see [method GDSS.get_instance_var] and [method GDSS.set_instance_var]).[br][br]
+## - [b]Global[/b] variables affect every node instance (see [method GDSS.get_global_var] and [method GDSS.set_global_var]).[br][br]
 ##
-## GDSS also supports [b]classes[/b]. You can use them by nesting a custom name within a base type:
+## GDSS also has [b]classes[/b]. Declare one by nesting a custom name inside a base type:
 ## [codeblock]
 ## Button {
 ##     bg_color: "#444"
@@ -100,7 +100,7 @@ var FileFormat: GDSSDocumentation
 ##     }
 ## }
 ## [/codeblock]
-## You can still use states and nest other classes as well:
+## Classes can hold states and nest other classes:
 ## [codeblock]
 ## Button {
 ##     bg_color: rgba(0.2, 0.2, 0.2)
@@ -122,13 +122,13 @@ var FileFormat: GDSSDocumentation
 ##     }
 ## }
 ## [/codeblock]
-## To set the class of a "node", make sure its GDSS mode resolves to Enabled. Then, under [code]Theme > Classes[/code]
-## in the inspector, give it the name of a class.[br][br]
-## You can assign multiple classes as well. Each assigned class is space-separated in the input box, and the
-## properties from each respective class are applied from left to right.
+## To give a node a class, make sure its GDSS mode resolves to Enabled, then type the class name under
+## [code]Theme > Classes[/code] in the inspector.[br][br]
+## A node can have several classes, separated by spaces in the input box. Their properties are applied
+## from left to right.
 ## [br][br]
-## Where a class names a node outright, a [b]combinator[/b] describes where a node sits. [code]>[/code]
-## matches a direct child and [code]>>[/code] matches a descendant at any depth, both by node type:
+## A class is assigned to a node directly. A [b]combinator[/b] instead matches a node by where it sits:
+## [code]>[/code] matches a direct child and [code]>>[/code] matches a descendant at any depth, both by node type:
 ## [codeblock]
 ## PanelContainer {
 ##     bg_color: "#222"
@@ -142,8 +142,8 @@ var FileFormat: GDSSDocumentation
 ##     }
 ## }
 ## [/codeblock]
-## A combinator block behaves exactly like a top-level type block, so states, classes and further
-## combinators all nest inside it as usual:
+## A combinator block works like a top-level type block, so states, classes and further
+## combinators nest inside it the same way:
 ## [codeblock]
 ## PanelContainer {
 ##     > Label {
@@ -157,8 +157,8 @@ var FileFormat: GDSSDocumentation
 ##     }
 ## }
 ## [/codeblock]
-## Putting a combinator inside a [i]state[/i] block instead styles the match while the [b]ancestor[/b]
-## holds that state, which is how you make a child react to its parent being hovered:
+## A combinator inside a [i]state[/i] block styles the match while the [b]ancestor[/b] holds that
+## state. This is how you make a child react to its parent being hovered:
 ## [codeblock]
 ## Button {
 ##     > Label {
@@ -172,19 +172,19 @@ var FileFormat: GDSSDocumentation
 ##     }
 ## }
 ## [/codeblock]
-## Note the difference: a state nested [i]inside[/i] a combinator block ([code]> Label { :hover { } }[/code])
-## is the matched Label's own state, while a combinator nested inside a state block
-## ([code]:hover { > Label { } }[/code]) is the ancestor's. Both tween with the matched node's
+## A state nested [i]inside[/i] a combinator block ([code]> Label { :hover { } }[/code]) is the
+## matched Label's own state, while a combinator nested inside a state block
+## ([code]:hover { > Label { } }[/code]) uses the ancestor's state. Both tween with the matched node's
 ## [code]transition_time[/code].[br][br]
-## Combinators layer above a node's type and variation but below its own classes, matching the way CSS
-## ranks a class above type selectors - an explicit class on the node wins over a rule that only
+## Combinators layer above a node's type and variation but below its own classes, the same way CSS
+## ranks a class above type selectors: an explicit class on the node wins over a rule that only
 ## describes where it sits. Between two combinators, the nearer ancestor wins, and [code]>[/code] beats
 ## [code]>>[/code] at the same depth.
 ## [br][br]
 ## A [code]var[/code] declared [i]inside[/i] a block is scoped to it, and a nested class can redeclare
-## the name to shadow it - the same idea as a CSS custom property. One rule written against the
-## variable then renders differently per class, so a family of buttons that differ only by colour
-## costs a couple of lines each:
+## the name to shadow it, much like a CSS custom property. One rule written against the variable
+## then renders differently per class, so each button in a family that differs only by colour
+## takes a couple of lines:
 ## [codeblock]
 ## Button {
 ##     TitleButton {
@@ -208,12 +208,12 @@ var FileFormat: GDSSDocumentation
 ## [/codeblock]
 ## Lookup runs innermost-first: the node's own classes from the most deeply nested outwards, then the
 ## base type's block, then any value a matched combinator's declaring block supplies, then file-level
-## [code]var[/code]s. That last step is why [code]> Label { font_color: $accent }[/code] above reads
-## the [i]button's[/i] accent rather than the Label's - the rule resolves where it was written.[br][br]
-## Because the name is scoped, sibling classes redeclaring it is expected rather than a redeclaration
-## error; only two file-level declarations of one name collide.
+## [code]var[/code]s. That third step is why [code]> Label { font_color: $accent }[/code] above reads
+## the [i]button's[/i] accent and not the Label's: the rule resolves where it was written.[br][br]
+## Because the name is scoped, sibling classes can each redeclare it without an error. Only two
+## file-level declarations of the same name collide.
 ## [br][br]
-## Lastly, comments are denoted with [code]#[/code].
+## Comments start with [code]#[/code].
 ## [codeblock]
 ## Button {
 ##     bg_color: "#8e00ff" # This is my favorite color!
@@ -221,8 +221,8 @@ var FileFormat: GDSSDocumentation
 ## [/codeblock]
 var WritingGDSS: GDSSDocumentation
 
-## A [b]scheme[/b] is a named set of variable overrides, letting one stylesheet carry
-## several interchangeable palettes (light/dark, brand variants, and so on). Declare a
+## A [b]scheme[/b] is a named set of variable overrides, so one stylesheet can carry
+## several palettes to switch between (light/dark, brand variants, and so on). Declare a
 ## scheme with the [code]@scheme[/code] annotation, listing only the variables that
 ## should differ from their base values:
 ## [codeblock]
@@ -268,7 +268,7 @@ var WritingGDSS: GDSSDocumentation
 ## Read metadata from code with [method GDSS.get_theme_meta] or [method GDSS.get_theme_info].
 var SchemesAndMetadata: GDSSDocumentation
 
-## These are the nodes that this plugin currently supports in alphabetical order:
+## The nodes GDSS currently supports, in alphabetical order:
 ## [br](nodes in a [code]code[/code] block are "internal" to another node)
 ## [br](nodes marked with [b]>[/b] are transitionable)
 ## [br]

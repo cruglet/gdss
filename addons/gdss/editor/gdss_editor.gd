@@ -246,13 +246,13 @@ func _set_update_state(available: bool, version: String, url: String) -> void:
 	var editor_theme: Theme = EditorInterface.get_editor_theme()
 	if available:
 		_version_button.text = "Update to %s" % version
-		_version_button.tooltip_text = "GDSS %s is available, click to update" % version
+		_version_button.tooltip_text = "GDSS %s is available. Click to update." % version
 		_version_button.add_theme_color_override(&"font_color", editor_theme.get_color(&"accent_color", &"Editor"))
 		if editor_theme.has_icon(&"Reload", &"EditorIcons"):
 			_version_button.icon = editor_theme.get_icon(&"Reload", &"EditorIcons")
 	else:
 		_version_button.text = "v%s" % version
-		_version_button.tooltip_text = "GDSS %s, click to check for updates" % version
+		_version_button.tooltip_text = "GDSS %s. Click to check for updates." % version
 		_version_button.remove_theme_color_override(&"font_color")
 		_version_button.icon = null
 
@@ -407,7 +407,7 @@ func _on_chunk_closed(idx: int) -> void:
 		return
 	var dialog: ConfirmationDialog = ConfirmationDialog.new()
 	dialog.title = "Delete Chunk"
-	dialog.dialog_text = "Delete chunk '%s'? Its contents will be removed.\nThe change is only applied once you save (Ctrl+S)." % _chunks.get(idx).get("name")
+	dialog.dialog_text = "Delete chunk '%s' and its contents?\nNothing changes on disk until you save (Ctrl+S)." % _chunks.get(idx).get("name")
 	dialog.ok_button_text = "Delete"
 	dialog.confirmed.connect(_delete_chunk.bind(idx))
 	dialog.confirmed.connect(dialog.queue_free)
@@ -719,20 +719,20 @@ func _setup_menu_bar() -> void:
 	menu_bar.prefer_global_menu = false
 	_file_menu = PopupMenu.new()
 	_file_menu.name = "File"
-	_file_menu.add_item("New…", MENU_NEW)
-	_file_menu.add_item("Open…", MENU_OPEN)
+	_file_menu.add_item("New...", MENU_NEW)
+	_file_menu.add_item("Open...", MENU_OPEN)
 	_recent_menu = PopupMenu.new()
 	_recent_menu.name = "RecentMenu"
 	_recent_menu.index_pressed.connect(_on_recent_selected)
 	_file_menu.add_submenu_node_item("Open Recent", _recent_menu)
 	_file_menu.add_separator()
 	_file_menu.add_item("Save  (Ctrl+S)", MENU_SAVE)
-	_file_menu.add_item("Save As…", MENU_SAVE_AS)
-	_file_menu.add_item("Rename…", MENU_RENAME)
+	_file_menu.add_item("Save As...", MENU_SAVE_AS)
+	_file_menu.add_item("Rename...", MENU_RENAME)
 	_file_menu.add_separator()
 	_file_menu.add_item("Reveal in FileSystem", MENU_REVEAL)
 	_file_menu.add_separator()
-	_file_menu.add_item("Theme Properties…", MENU_THEME_PROPERTIES)
+	_file_menu.add_item("Theme Properties...", MENU_THEME_PROPERTIES)
 	_file_menu.id_pressed.connect(_on_menu_id_pressed)
 	_file_menu.about_to_popup.connect(_refresh_recent_menu)
 	menu_bar.add_child(_file_menu)
@@ -761,7 +761,7 @@ func _setup_menu_bar() -> void:
 	menu_bar.add_child(edit_menu)
 	var help_menu: PopupMenu = PopupMenu.new()
 	help_menu.name = "Help"
-	help_menu.add_item("Check for Updates…", MENU_CHECK_UPDATE)
+	help_menu.add_item("Check for Updates...", MENU_CHECK_UPDATE)
 	help_menu.id_pressed.connect(_on_menu_id_pressed)
 	menu_bar.add_child(help_menu)
 	title_bar.add_child(menu_bar)
@@ -875,7 +875,7 @@ func _setup_search() -> void:
 	_search_bar.visible = false
 	var find_row: HBoxContainer = HBoxContainer.new()
 	_search_field = LineEdit.new()
-	_search_field.placeholder_text = "Find…"
+	_search_field.placeholder_text = "Find..."
 	_search_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	find_row.add_child(_search_field)
 	_search_label = Label.new()
@@ -895,7 +895,7 @@ func _setup_search() -> void:
 	_replace_row = HBoxContainer.new()
 	_replace_row.visible = false
 	_replace_field = LineEdit.new()
-	_replace_field.placeholder_text = "Replace…"
+	_replace_field.placeholder_text = "Replace..."
 	_replace_field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_replace_row.add_child(_replace_field)
 	var replace_button: Button = Button.new()
@@ -1323,7 +1323,7 @@ func _on_update_checked(result: Dictionary) -> void:
 func _prompt_install() -> void:
 	var confirm: ConfirmationDialog = ConfirmationDialog.new()
 	confirm.title = "Update available"
-	confirm.dialog_text = "GDSS %s is available, you have %s.\n\nUpdating overwrites the files in res://addons/gdss. Reload the project afterward to apply.\n\nUpdate now?" % [_latest_version, _updater.get_current_version()]
+	confirm.dialog_text = "GDSS %s is available (you have %s).\n\nUpdating overwrites the files in res://addons/gdss. Reload the project afterward to apply.\n\nUpdate now?" % [_latest_version, _updater.get_current_version()]
 	confirm.confirmed.connect(_install_update.bind(_latest_version, _latest_url))
 	confirm.confirmed.connect(confirm.queue_free)
 	confirm.canceled.connect(confirm.queue_free)

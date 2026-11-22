@@ -125,11 +125,11 @@ func _stats(samples: PackedFloat64Array) -> Dictionary:
 
 
 func _cell(s: Dictionary, n: int) -> String:
-	return "%.2f ms (%.4f/node) σ%.2f" % [s.get("best"), s.get("best") / n, s.get("std")]
+	return "%.2f ms (%.4f/node) sd %.2f" % [s.get("best"), s.get("best") / n, s.get("std")]
 
 
 func _plain_cell(s: Dictionary) -> String:
-	return "%.2f ms σ%.2f" % [s.get("best"), s.get("std")]
+	return "%.2f ms sd %.2f" % [s.get("best"), s.get("std")]
 
 
 func _ratio(gdss: Dictionary, vanilla: Dictionary) -> String:
@@ -680,7 +680,7 @@ func _pct(gdss: float, vanilla: float) -> String:
 
 
 func _row(metric: String, gdss: String, vanilla: String, delta: String) -> void:
-	_emit("%-30s %-30s %-30s %s" % [metric, gdss, vanilla, delta])
+	_emit("%-30s %-33s %-33s %s" % [metric, gdss, vanilla, delta])
 
 
 func _emit(line: String) -> void:

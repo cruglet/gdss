@@ -6,6 +6,7 @@ const TC: GDScript = preload("res://tests/gdss_test_context.gd")
 const FIXTURE: String = """
 @global var accent: "#3b82f6"
 @instance var glow: 2.0
+@instance var halo: 3.0
 @scheme dark {
 }
 @scheme light {
@@ -70,6 +71,7 @@ func run(t: TC) -> void:
 	t.check_eq(GDSS.get_instance_var(button, "glow"), 2.0, "instance default resolves")
 	GDSS.set_instance_var(button, "glow", 5.0)
 	t.check_eq(GDSS.get_instance_var(button, "glow"), 5.0, "instance override wins")
+	t.check_eq(GDSS.get_instance_var(button, "halo"), 3.0, "another var still resolves its default while one is overridden")
 	GDSS.clear_instance_var(button, "glow")
 	t.check_eq(GDSS.get_instance_var(button, "glow"), 2.0, "cleared override falls back to default")
 	button.disabled = true

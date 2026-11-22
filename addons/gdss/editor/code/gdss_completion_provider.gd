@@ -165,7 +165,7 @@ func _update_code_hint(_word: String) -> void:
 		var method: GdssMethod = GDSS._get_gdss_methods().get(method_name)
 		if (method_name == "calc" or method != null) and not _in_meta_block():
 			if method_name == "calc":
-				_show_hint("calc( expression )  —  + - * /, numbers, $variables")
+				_show_hint("calc( expression ): + - * /, numbers, $variables")
 				return
 			var inside: String = line.substr(paren_pos + 1, col - paren_pos - 1)
 			var depth: int = 0
@@ -545,7 +545,7 @@ func _complete_values(word: String, style_name: String, prop: String) -> void:
 			continue
 		if _matches(method.method_name, word):
 			var has_params: bool = method.parameters.size() > 0
-			var display: String = method.method_name + ("(…)" if has_params else "()")
+			var display: String = method.method_name + ("(...)" if has_params else "()")
 			editor.add_code_completion_option(
 				CodeEdit.KIND_FUNCTION,
 				display,
@@ -556,7 +556,7 @@ func _complete_values(word: String, style_name: String, prop: String) -> void:
 	
 	if effective_type == GDSS.Type.INT or effective_type == GDSS.Type.FLOAT or effective_type == GDSS.Type.COMPOSITE4:
 		if _matches("calc", word):
-			editor.add_code_completion_option(CodeEdit.KIND_FUNCTION, "calc(…)", "calc(", _completion_color, _get_icon(&"MemberMethod"))
+			editor.add_code_completion_option(CodeEdit.KIND_FUNCTION, "calc(...)", "calc(", _completion_color, _get_icon(&"MemberMethod"))
 	
 	if prop_def == null:
 		if effective_type == GDSS.Type.COLOR:
@@ -845,7 +845,7 @@ func _hover_doc(word: String) -> String:
 	if word.is_empty():
 		return ""
 	if word == "calc":
-		return "calc( expression )  —  arithmetic with + - * / and $variables"
+		return "calc( expression ): arithmetic with + - * / and $variables"
 	var method: GdssMethod = GDSS._get_gdss_methods().get(word)
 	if method != null:
 		return method.get_code_hint()
@@ -983,7 +983,7 @@ func _complete_config_values(key: String, word: String) -> void:
 func _complete_resource_loaders(word: String) -> void:
 	for name: String in GdssAnnotations.resource_methods():
 		if _matches(name, word):
-			editor.add_code_completion_option(CodeEdit.KIND_FUNCTION, name + "(…)", name + "(\"", _completion_color, _get_icon(&"MemberMethod"))
+			editor.add_code_completion_option(CodeEdit.KIND_FUNCTION, name + "(...)", name + "(\"", _completion_color, _get_icon(&"MemberMethod"))
 
 
 func _complete_meta_keys(word: String) -> void:

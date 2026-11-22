@@ -1,14 +1,14 @@
 # GDSS (Godot Stylesheets)
 
-> Experimental and under active development, expect rough edges. Please report any issues you come across!
+> GDSS is experimental and under active development, so expect rough edges. Please report any issues you come across!
 
-A CSS-like styling system for Godot 4. You can write your UI theme as a stylesheet, target nodes by type and state, share values through variables, and animate between states*. This plugin is opt-in per node by default, therefore it won't interfere with any existing or present Godot theme. Because of this, I actually encourage using this plugin in *tandem* with Godot's vanilla styling system instead of outright replacing it, especially since this plugin is currently in beta - GDSS is powerful, but its not native, so a lot of imperfect workarounds & compromises* had to be made.
+A CSS-like styling system for Godot 4. You can write your UI theme as a stylesheet, target nodes by type and state, share values through variables, and animate between states*. GDSS is opt-in per node by default, so it won't interfere with any existing Godot theme. I'd actually encourage using it in *tandem* with Godot's vanilla styling system rather than replacing that outright, especially while the plugin is in beta. GDSS is powerful, but it's not native, so it relies on a lot of imperfect workarounds and compromises*.
 
-> \* One unfortunate compromise when using this plugin is that using GDSS to animate between "states" on certain nodes has been disabled, due to issues arising from the way stylebox rendering works internally in Godot. This is most prominent for nodes that draw multiple instances of the same stylebox (e.g. Tree, ItemList, TabBar). There is no straightforward solution to this issue, aside from potentially making custom versions of those affected nodes. This pull request to the Godot engine might help a lot though: https://github.com/godotengine/godot/pull/114285.
+> \* One unfortunate compromise is that GDSS can't animate between "states" on certain nodes. It's disabled there because of the way Godot renders styleboxes internally, and it mostly affects nodes that draw multiple instances of the same stylebox, such as Tree, ItemList and TabBar. There's no straightforward fix short of making custom versions of those nodes. This pull request to the Godot engine might help a lot, though: https://github.com/godotengine/godot/pull/114285.
 
 ## Why?
 
-Godot themes are oftentimes tedious to edit and hard to keep consistent, especially at large-scale. GDSS lets you describe your styling in one place in a clean, familiar CSS-like language and have your changes automatically propogate everywhere. Variables and style methods are a key component of GDSS, since they allow you to reuse and rapidly change theme values in a very seamless way:
+Godot themes are often tedious to edit and hard to keep consistent, especially at a large scale. GDSS lets you describe your styling in one place, in a clean and familiar CSS-like language, and your changes propagate everywhere automatically. Variables and style methods are at the center of GDSS, since they let you reuse theme values and change them quickly:
 
 ```gdscript
 @global var accent: "#8e00ff"
@@ -40,27 +40,30 @@ Panel, PanelContainer {
 }
 ```
 
-This plugin leverages the theme variables built into the engine, so that its more familiar to work with whilst leaving room to expand on it. However, sub-properties like those from styleboxes have been consolidated into the node theme-definition itself, instead of having to call `stylebox.property`.
+GDSS builds on the theme variables already in the engine, so it feels familiar while leaving room to expand. Sub-properties, like those of styleboxes, go straight into the node's theme definition, so you don't have to go through `stylebox.property`.
 
-Unlike GDScript, you assign properties with `:` instead of `=`. This was chosen in order to keep a clear semantic difference from GDScript, and giving it more of a CSS-like structure.
+Unlike GDScript, you assign properties with `:` instead of `=`. That keeps a clear difference from GDScript and gives the sheet more of a CSS-like structure.
+
 ## How does it work?
-Godot's theming system, in its current form, is not very extensible nor easy to hook into. The way this plugin achieves what it does is by using theme overrides to force the values defined by the GDSS sheet. For styleboxes, this means that every feature currently supported by `StyleboxFlat` and `StyleboxTexture` had to be remade in GDScript for this plugin. However, this *does* give the benefit of being able to have practically *full* control over how the stylebox is drawn, which means that transitions and post effects can also be supported now; i.e. `bg_color: blur()`.
 
-Unfortunately, this is still quite the compromise, since this approach demands much more attention and polish. So, bug reports, contributions, or donations are always welcome and appreciated! 
+Godot's theming system, in its current form, isn't very extensible or easy to hook into. GDSS works by using theme overrides to force the values defined in the sheet. For styleboxes, that meant remaking every feature currently supported by `StyleboxFlat` and `StyleboxTexture` in GDScript. The upside is practically *full* control over how the stylebox is drawn, which is what makes transitions and post effects like `bg_color: blur()` possible.
+
+Unfortunately, this is still quite the compromise, since the approach needs much more attention and polish. Bug reports, contributions, and donations are always welcome and appreciated!
+
 ## Getting started
 
 1. Download the GDSS plugin from the asset library or copy `addons/gdss` into your project and enable GDSS in Project Settings > Plugins. Reload the project when prompted.
 2. Open the GDSS editor. It starts as a bottom dock, but you can switch it to a full main-screen tab from the editor toolbar if you want.
 3. Select a themable control node and set its **GDSS** mode in the Inspector (under the "Theme" group): **Enable** styles the node, **Inherit** follows its parent, and **Disable** opts out. Enable a container and leave its children on Inherit to style a whole subtree at once. The inspector shows the resolved "Effective" state beneath the dropdown.
-4. Edit the stylesheet (changes apply live in the editor!)
+4. Edit the stylesheet. Changes apply live in the editor!
 
 The stylesheet is saved to `res://theme.tgdss` by default. You can change that in `Project Settings > GDSS > Storage`.
 
 ## Language
 
-- Selectors target a node type, like `Button { ... }`
+- Selectors target a node type, like `Button { ... }`.
 
-- You are also able to target different node types at once: `Panel, PanelContainer { ... }`.
+- You can also target several node types at once: `Panel, PanelContainer { ... }`.
 
 - State blocks restyle interaction states like `:hover`, `:pressed`, `:focus`, and `:disabled`. You can group them too: `:hover, :pressed { ... }`.
 
@@ -68,17 +71,17 @@ The stylesheet is saved to `res://theme.tgdss` by default. You can change that i
 
 - Classes are named variants nested inside a selector, like `GhostButton { ... }`. You assign them to individual nodes in the Inspector, and they cascade on top of the base selector.
 
-- "Composite" types are those which have multiple components; i.e. `border`, which can be set via something like `boder: 2 2 2 2` or `border_left: 2`, `border_right: 2`, etc. Shorthand for composite types are also now supported, so `border: 2` expands into `border: 2 2 2 2` 
+- "Composite" types have multiple components. `border`, for example, can be set with something like `border: 2 2 2 2` or with `border_left: 2`, `border_right: 2`, and so on. Composite types also take a shorthand, so `border: 2` expands into `border: 2 2 2 2`.
 
-- `border_color` and `shadow` are now per-side too. Name a side to override just that one, like `border_color_top: RED` or `shadow_bottom: 8`; sides you leave out keep the shorthand's value, and a shorthand written afterwards resets all four. Per-side border colors meet on the corner diagonal, and a shadow tapers out around corners where the neighboring side is 0.
+- `border_color` and `shadow` work per side too. Name a side to override just that one, like `border_color_top: RED` or `shadow_bottom: 8`; sides you leave out keep the shorthand's value, and a shorthand written afterwards resets all four. Per-side border colors meet on the corner diagonal, and a shadow tapers out around corners where the neighboring side is 0.
 
 - Variables come in three kinds: `@global` is shared and settable from code, `@instance` can be overridden per node, and `var` is simply local. Reference any of them with `$name`.
 
-- Methods are supported too! There are plenty of handy ones that handle computation and styling: `linear_gradient`, `radial_gradient`, `mix`, `lighten`, `darken`, `saturate`, `desaturate`, `grayscale`, `invert`, `complement`, `contrast`, `hsv`, `hsv_shift`, `alpha`, `rgba`, `clamp`, `blur`, and `texture`. 
+- Methods are supported too, with plenty of handy ones for computation and styling: `linear_gradient`, `radial_gradient`, `mix`, `lighten`, `darken`, `saturate`, `desaturate`, `grayscale`, `invert`, `complement`, `contrast`, `hsv`, `hsv_shift`, `alpha`, `rgba`, `clamp`, `blur`, and `texture`.
 
-- You can use `pass` as an explicit way to use the default  to fall back to its default, like `linear_gradient($a, $b, pass, 0.2, 0.8)`. Methods can be nested, like `linear_gradient(alpha(BLACK, 0.2), TRANSPARENT_BLACK)`.
+- Pass `pass` for an argument to explicitly fall back to its default, like `linear_gradient($a, $b, pass, 0.2, 0.8)`. Methods can be nested, like `linear_gradient(alpha(BLACK, 0.2), TRANSPARENT_BLACK)`.
 
-- Liquid Glass-style blur and refraction is supported as well via `liquid_blur()`! It is a port from [OverShifted/LiquidGlass](https://github.com/OverShifted/LiquidGlass) (MIT).
+- Liquid Glass-style blur and refraction is available through `liquid_blur()`, ported from [OverShifted/LiquidGlass](https://github.com/OverShifted/LiquidGlass) (MIT).
 
 - Transitions animate between states with `transition_time`, `transition_func` (LINEAR, QUINT, ELASTIC, and so on), and `transition_type` (EASE_IN, EASE_OUT, EASE_IN_OUT, EASE_OUT_IN).
 
@@ -90,28 +93,28 @@ The stylesheet is saved to `res://theme.tgdss` by default. You can change that i
 
 - Lines starting with `#` are comments and get ignored. When you toggle a line off in the editor, it is written without a space, like `#bg_color: RED`.
 
-A documentation button is also provided in the editor panel as well for extra detail and clarification!
+The editor panel also has a documentation button with more detail on all of this.
 
 ## Editor
 
 The built-in stylesheet editor has syntax highlighting, error checking with click-to-jump, and autocompletion. It also includes:
 
-- Chunks: split one stylesheet into named tabs to stay organized. They are still a single file under the hood though.
-- Improved symbol handling; rename symbol & proper go-to-definition fully supported
-- Type hints (now improved further with the Resource panel)
-- Parity with Godot's GDScript editor's shortcuts & theming
+- Chunks: split one stylesheet into named tabs to stay organized. It's still a single file under the hood.
+- Rename symbol and proper go-to-definition
+- Type hints, extended further by the Resource panel
+- The same shortcuts and theming as Godot's GDScript editor
 
 ## Runtime API
 
-You can handle `@global` and `@instance` variables from GDScript, and the nodes that use them update on their own.
+You can set `@global` and `@instance` variables from GDScript, and the nodes that use them update on their own.
 
-For global variables, they are able to be set from anywhere, and every node that references it automatically restyles:
+Global variables can be set from anywhere, and every node that references one restyles automatically:
 
 ```gdscript
 GDSS.set_global_var("accent", c)
 ```
 
-For instance variables, you need a reference to the node which uses that instance variable, this way you can have multiple nodes use the same instance variable with different values.
+Instance variables need a reference to the node that uses them. That way, multiple nodes can use the same instance variable with different values.
 
 ```gdscript
 GDSS.set_instance_var(my_button, "card_color", Color.RED)
@@ -119,7 +122,7 @@ GDSS.set_instance_var(my_button, "card_color", Color.RED)
 
 ### Schemes
 
-Schemes allow you to define a "color scheme" or "palette" for your theme, although it's not limited to color, as you can define any supported GDSS variable:
+Schemes let you define a "color scheme" or "palette" for your theme. They aren't limited to colors, though; a scheme can set any supported GDSS variable:
 
 ```gdscript
 @global var bg: "#0d0d14"
@@ -140,7 +143,7 @@ Schemes allow you to define a "color scheme" or "palette" for your theme, althou
 }
 ```
 
-Scheme information is accessible from GDScript, of course:
+You can switch and list schemes from GDScript:
 
 ```gdscript
 GDSS.set_scheme("light")          # instant
@@ -159,4 +162,8 @@ The runtime applies the theme's `default_scheme` on start, and a `GdssRuntime.sc
 
 ## Showcase
 
-[dev #1](https://youtu.be/0vPR0N9wa-M) · [dev #2](https://youtu.be/HSPjfHhVoIQ) · [dev #3](https://youtu.be/9HrSvX_Mqbo) · [dev #4](https://youtu.be/JoT_QkDIMgE) · [dev #5](https://www.youtube.com/watch?v=BR3UW3jRbD8)
+- [dev #1](https://youtu.be/0vPR0N9wa-M)
+- [dev #2](https://youtu.be/HSPjfHhVoIQ)
+- [dev #3](https://youtu.be/9HrSvX_Mqbo)
+- [dev #4](https://youtu.be/JoT_QkDIMgE)
+- [dev #5](https://www.youtube.com/watch?v=BR3UW3jRbD8)

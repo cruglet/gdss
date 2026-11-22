@@ -82,9 +82,9 @@ func _build_scopes() -> void:
 		check.tooltip_text = path
 		if state == "open":
 			check.disabled = true
-			check.tooltip_text = "%s\nOpen in another tab — save and close it to include it." % path
+			check.tooltip_text = "%s\nOpen in another tab. Save and close it to include it." % path
 		elif state == "current":
-			check.tooltip_text = "%s\nCurrent scene — this change is undoable." % path
+			check.tooltip_text = "%s\nThis is the current scene, so you can undo the change." % path
 		_scopes.add_child(check)
 		_checks.set(path, check)
 
