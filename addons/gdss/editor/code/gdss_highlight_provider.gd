@@ -344,7 +344,7 @@ class GdssCodeHighlighter extends SyntaxHighlighter:
 				i += 1
 				while i < line_length and (text[i].is_valid_int() or text[i] == "."):
 					i += 1
-				for unit: String in ["deg", "rad"]:
+				for unit: String in ["deg", "rad", "ms", "s"]:
 					if text.substr(i, unit.length()) != unit:
 						continue
 					var after: String = text.substr(i + unit.length(), 1)

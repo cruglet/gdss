@@ -112,7 +112,11 @@ static func resolve_override_patches(base: Dictionary, override_entry: Dictionar
 	if not has_patch:
 		return override_entry
 	var resolved: Dictionary = override_entry.duplicate(true)
-	for state_key: String in resolved:
+	var states: Array = resolved.keys()
+	if states.has("all"):
+		states.erase("all")
+		states.push_front("all")
+	for state_key: String in states:
 		var state_dict: Variant = resolved.get(state_key)
 		if not state_dict is Dictionary:
 			continue
@@ -121,15 +125,20 @@ static func resolve_override_patches(base: Dictionary, override_entry: Dictionar
 			if not (raw is Dictionary and (raw as Dictionary).has(GdssValue.COMPOSITE4_PATCH_KEY)):
 				continue
 			var patch: Dictionary = (raw as Dictionary).get(GdssValue.COMPOSITE4_PATCH_KEY)
-			var scratch: Dictionary = {prop_name: _base_composite_value(base, state_key, prop_name)}
+			var scratch: Dictionary = {prop_name: _base_composite_value(base, resolved.get("all", {}), state_key, prop_name)}
 			for index: Variant in patch:
 				GdssValue.fold_composite_component(scratch, prop_name, int(index), patch.get(index))
 			(state_dict as Dictionary).set(prop_name, scratch.get(prop_name))
 	return resolved
 
 
-static func _base_composite_value(base: Dictionary, state_key: String, prop_name: String) -> Variant:
-	var raw: Variant = raw_value(base, state_key, prop_name)
+static func _base_composite_value(base: Dictionary, override_all: Variant, state_key: String, prop_name: String) -> Variant:
+	var base_state: Variant = base.get(state_key)
+	var raw: Variant = (base_state as Dictionary).get(prop_name) if state_key != "all" and base_state is Dictionary else null
+	if raw == null and state_key != "all" and override_all is Dictionary:
+		raw = (override_all as Dictionary).get(prop_name)
+	if raw == null:
+		raw = raw_value(base, "all", prop_name)
 	if raw != null:
 		return raw if not raw is Dictionary else (raw as Dictionary).duplicate(true)
 	var prop: GdssProp = GDSS.get_registry().property_list.get(prop_name)

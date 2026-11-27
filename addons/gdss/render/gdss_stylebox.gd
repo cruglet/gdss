@@ -36,6 +36,7 @@ func _transition_candidates(from_state: String, to_state: String) -> PackedStrin
 
 
 var _slot_state: String = ""
+var _drawn_in_pass: bool = false
 
 var _ref_path: NodePath = NodePath()
 var _ref_node: Node = null
@@ -108,6 +109,12 @@ var current_state: String = "":
 				_state_sync_queued = true
 				_sync_active_state.call_deferred()
 			return
+		if _events != null and not _events.held.is_empty():
+			current_state = s
+			_notify_descendant_rules()
+			if _events.hold_next:
+				_release_hold(_events.hold_id)
+			return
 		var previous: String = current_state
 		if not previous.is_empty() and _was_rendered():
 			_start_transition(previous, s)
@@ -129,6 +136,7 @@ var _style_revision: int = 0
 var _self_toggle: bool = false
 var _events_synced_for: Variant = null
 var _last_visible: bool = true
+var _events: GdssEventState = null
 
 
 func _notification(what: int) -> void:
@@ -630,6 +638,8 @@ func _step_sides_tween(t: float, prop_name: String, from: Array, to: Array) -> v
 func _resting_state(node_type: GdssNodeType, node: Node) -> String:
 	if not _slot_state.is_empty():
 		return _slot_state
+	if _events != null and not _events.held.is_empty():
+		return _events.held
 	if not node_type.is_static and node is CanvasItem:
 		var active: String = node_type.resolve_state(node as CanvasItem)
 		if not active.is_empty():
@@ -658,16 +668,160 @@ func _play_show() -> void:
 	_play_event("on_show()")
 
 
-func _play_event(event_key: String) -> void:
-	var node: Node = ref
-	if node == null:
+func _on_event_signal(arg: Variant, event_key: String) -> void:
+	_play_event(event_key, arg)
+
+
+func _play_event(event_key: String, arg: Variant = true) -> void:
+	if ref == null or _resolve_gdss_node() == null:
 		return
-	var node_type: GdssNodeType = _resolve_gdss_node()
-	if node_type == null or not _resolve_entry().has(event_key):
+	var entry: Dictionary = _resolve_entry()
+	if not entry.has(event_key):
 		return
-	_start_transition(event_key, _resting_state(node_type, node), event_key)
+	var options: Dictionary = GdssValue.event_options(entry, event_key) if _slot_state.is_empty() else GdssValue.NO_OPTIONS
+	if options.is_empty():
+		_run_event(event_key, options)
+		return
+	var events: GdssEventState = _ensure_events()
+	if options.has("while_true") and not arg:
+		if events.delay_event == event_key:
+			_cancel_delay(events.delay_id)
+		if events.held == event_key:
+			_release_hold(events.hold_id)
+		return
+	if options.has("cooldown"):
+		var now: int = Time.get_ticks_msec()
+		if now < int(events.ready_at.get(event_key, 0)):
+			return
+		events.ready_at.set(event_key, now + int(GDSS.scaled_duration(options.get("cooldown")) * 1000.0))
+	if options.has("delay"):
+		_arm_delay(event_key, options)
+		return
+	_run_event(event_key, options)
+
+
+func _run_event(event_key: String, options: Dictionary) -> void:
+	if GdssValue.is_hold(options):
+		_enter_hold(event_key, options)
+		_play_sfx(event_key)
+		return
+	if _events != null and not _events.held.is_empty() and (_events.hold_next or _events.hold_signal == StringName(event_key.trim_suffix("()"))):
+		_release_hold(_events.hold_id)
+	_pulse(event_key, int(options.get("repeat", 1)))
 	_play_sfx(event_key)
+
+
+func _pulse(event_key: String, count: int) -> void:
+	var node_type: GdssNodeType = _resolve_gdss_node()
+	if ref == null or node_type == null:
+		return
+	_start_transition(event_key, _resting_state(node_type, ref), event_key, _pulse.bind(event_key, count - 1) if count > 1 else Callable())
 	_apply_overrides(false)
+
+
+func _ensure_events() -> GdssEventState:
+	if _events == null:
+		_events = GdssEventState.new()
+	return _events
+
+
+func _arm_delay(event_key: String, options: Dictionary) -> void:
+	var events: GdssEventState = _events
+	_cancel_delay(events.delay_id)
+	events.delay_event = event_key
+	var id: int = events.delay_id
+	(Engine.get_main_loop() as SceneTree).create_timer(GDSS.scaled_duration(options.get("delay"))).timeout.connect(_fire_delayed.bind(id, event_key))
+	var sig: StringName = StringName(options.get("until_signal", ""))
+	if not sig.is_empty() and ref.has_signal(sig):
+		events.delay_signal = sig
+		events.delay_cancel = _ignoring_args(_cancel_delay.bind(id), sig)
+		ref.connect(sig, events.delay_cancel, CONNECT_ONE_SHOT)
+
+
+func _fire_delayed(id: int, event_key: String) -> void:
+	if _events == null or id != _events.delay_id or ref == null:
+		return
+	_cancel_delay(id)
+	var entry: Dictionary = _resolve_entry()
+	if entry.has(event_key):
+		_run_event(event_key, GdssValue.event_options(entry, event_key))
+
+
+func _cancel_delay(id: int) -> void:
+	var events: GdssEventState = _events
+	if events == null or id != events.delay_id:
+		return
+	events.delay_id += 1
+	events.delay_event = ""
+	if not events.delay_signal.is_empty() and ref != null and ref.is_connected(events.delay_signal, events.delay_cancel):
+		ref.disconnect(events.delay_signal, events.delay_cancel)
+	events.delay_signal = &""
+	events.delay_cancel = Callable()
+
+
+func _enter_hold(event_key: String, options: Dictionary) -> void:
+	var from_state: String = _get_state()
+	var events: GdssEventState = _ensure_events()
+	_disarm_hold()
+	events.held = event_key
+	events.hold_next = options.has("until_next")
+	var id: int = events.hold_id
+	if options.has("hold"):
+		(Engine.get_main_loop() as SceneTree).create_timer(GDSS.scaled_duration(options.get("hold"))).timeout.connect(_release_hold.bind(id))
+	var sig: StringName = StringName(options.get("until_signal", ""))
+	if not sig.is_empty():
+		if ref.has_signal(sig):
+			events.hold_signal = sig
+			events.hold_release = _ignoring_args(_release_hold.bind(id), sig)
+			ref.connect(sig, events.hold_release, CONNECT_ONE_SHOT)
+		else:
+			events.hold_next = true
+	_start_transition(from_state, event_key, event_key)
+	_apply_overrides(true)
+	_safe_redraw()
+
+
+func _release_hold(id: int) -> void:
+	if _events == null or id != _events.hold_id or _events.held.is_empty():
+		return
+	var held: String = _events.held
+	_disarm_hold()
+	_events.held = ""
+	if ref == null:
+		return
+	_start_transition(held, _base_state(), held)
+	_apply_overrides(true)
+	_safe_redraw()
+
+
+func _disarm_hold() -> void:
+	var events: GdssEventState = _events
+	events.hold_id += 1
+	events.hold_next = false
+	if not events.hold_signal.is_empty() and ref != null and ref.is_connected(events.hold_signal, events.hold_release):
+		ref.disconnect(events.hold_signal, events.hold_release)
+	events.hold_signal = &""
+	events.hold_release = Callable()
+
+
+func _drop_hold() -> void:
+	if _events == null or _events.held.is_empty():
+		return
+	_disarm_hold()
+	_events.held = ""
+
+
+func _reset_events() -> void:
+	if _events == null:
+		return
+	_cancel_delay(_events.delay_id)
+	_drop_hold()
+	_events = null
+
+
+func _ignoring_args(callable: Callable, sig: StringName) -> Callable:
+	var arg_count: int = _signal_arg_count(ref, sig)
+	return callable.unbind(arg_count) if arg_count > 0 else callable
 
 
 func _play_sfx(state_key: String) -> void:
@@ -686,6 +840,8 @@ func _sync_event_signals(node: Node) -> void:
 	if is_same(entry, _events_synced_for):
 		return
 	_events_synced_for = entry
+	if _events != null and not _events.held.is_empty() and not GdssValue.is_hold(GdssValue.event_options(entry, _events.held)):
+		_drop_hold()
 	if not _event_callables.is_empty():
 		for sig: String in _event_callables.keys():
 			if not entry.has(sig + "()"):
@@ -696,7 +852,7 @@ func _sync_event_signals(node: Node) -> void:
 			var cb: Callable = _play_event.bind(key)
 			var arg_count: int = _signal_arg_count(node, sig)
 			if arg_count > 0:
-				cb = cb.unbind(arg_count)
+				cb = _on_event_signal.bind(key).unbind(arg_count - 1) if arg_count > 1 else _on_event_signal.bind(key)
 			node.connect(sig, cb)
 			_event_callables = _writable(_event_callables)
 			_event_callables.set(sig, cb)
@@ -705,6 +861,7 @@ func _sync_event_signals(node: Node) -> void:
 
 func _clear_event_signals(node: Node) -> void:
 	_events_synced_for = null
+	_reset_events()
 	for sig: String in _event_callables.keys():
 		_disconnect_event_signal(node, sig)
 	_sync_visibility_signal(node, false)
@@ -899,7 +1056,7 @@ func _ancestor_state(node: Node) -> String:
 	var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(node)
 	if stylebox == null or stylebox == self:
 		return ""
-	return stylebox._get_state()
+	return stylebox._base_state()
 
 
 func _collect_descendant_layers() -> Array[Dictionary]:
@@ -1221,6 +1378,12 @@ func _get_parsed_val(key: String, state: String, fallback: Variant) -> Variant:
 
 
 func _get_state() -> String:
+	if _events != null and not _events.held.is_empty() and _slot_state.is_empty() and ref != null:
+		return _events.held
+	return _base_state()
+
+
+func _base_state() -> String:
 	if not _slot_state.is_empty():
 		return _slot_state
 	if ref == null:
@@ -1362,7 +1525,7 @@ func _build_style_vals(node_type: GdssNodeType, entry: Dictionary, state: String
 		if dv == null:
 			dv = prop.get_default_value()
 		var previous: Variant = _style_vals_cache.get(prop.name)
-		if typeof(previous) != typeof(dv) or previous != dv:
+		if typeof(previous) != typeof(dv) or previous != dv or dv is Object:
 			_style_vals_cache.set(prop.name, dv)
 			_style_revision += 1
 	return _style_vals_cache
@@ -1442,11 +1605,19 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if GDSS.gpu_panels_enabled():
 		if _gpu == null:
 			_gpu = GdssGpuRenderer.new(_safe_redraw)
+		_drawn_in_pass = true
+		_gpu.set_visible(true)
 		if not _gpu.is_current(to_canvas_item, rect, _style_revision):
 			_gpu.draw(to_canvas_item, rect, vals, ref, GDSS.scaled_duration(_resolve_time("bg_texture", _get_state())), _style_revision, _transition != null and not _transition.values.is_empty())
 		return
 	_free_gpu_ci()
 	GdssCpuRenderer.draw(to_canvas_item, rect, vals)
+
+
+func _end_draw_pass() -> void:
+	if _gpu != null and not _drawn_in_pass:
+		_gpu.set_visible(false)
+	_drawn_in_pass = false
 
 
 func _free_gpu_ci() -> void:

@@ -2,7 +2,8 @@
 class_name GdssChecker
 extends RefCounted
 
-static var _re_bad_annotation: RegEx = RegEx.create_from_string(r"^@(\w+)")
+static var _re_event_header: RegEx = RegEx.create_from_string(r"^(\w+)\s*\((.*)\)$")
+static var _re_annotation: RegEx = RegEx.create_from_string(r"^@(\w+)\s*(?:\(([^)]*)\))?\s*")
 var _check_resources: Dictionary = {}
 var _errors: Array[Array] = []
 var _known_selectors: Dictionary[String, GdssNodeType] = {}
@@ -15,6 +16,7 @@ var _declared_vars: Dictionary = {}
 var _file_level_vars: Dictionary = {}
 var _declared_globals: Dictionary = {}
 var _declared_instances: Dictionary = {}
+var _annotations: Dictionary = {}
 
 
 class Frame extends RefCounted:
@@ -40,6 +42,7 @@ func check_errors(source: String) -> Array[Array]:
 		var line_text: String = GdssLexer.strip_comment(lines.get(line_index).strip_edges())
 		for statement: String in GdssLexer.split_statements(line_text):
 			_check_statement(statement.strip_edges(), line_index)
+	_drop_annotations()
 	for line: int in _brace_open_lines:
 		_errors.append(["Unclosed brace '{'", line])
 	_check_annotation_blocks(pre.get("blocks"), _declared_globals, _declared_instances, _errors)
@@ -58,6 +61,7 @@ func _begin_scan(lines: PackedStringArray) -> void:
 	_file_level_vars = {}
 	_declared_globals = {}
 	_declared_instances = {}
+	_annotations = {}
 	for line: String in lines:
 		var stripped: String = GdssLexer.strip_comment(line.strip_edges())
 		for declaration: RegEx in [GdssAnnotations.local_var, GdssAnnotations.global_var, GdssAnnotations.instance_var]:
@@ -70,15 +74,18 @@ func _begin_scan(lines: PackedStringArray) -> void:
 func _check_statement(stripped: String, line: int) -> void:
 	if stripped.is_empty():
 		return
-	if stripped.begins_with("@global") or stripped.begins_with("@instance"):
+	var is_var: bool = stripped.begins_with("@global") or stripped.begins_with("@instance")
+	if stripped.begins_with("@") and not is_var:
+		stripped = _take_annotations(stripped, line)
+		if stripped.is_empty():
+			return
+	if not _annotations.is_empty() and not (stripped.ends_with("{") and _re_event_header.search(stripped.trim_suffix("{").strip_edges()) != null):
+		_drop_annotations()
+	if is_var:
 		_check_annotated_var(stripped, line)
 		return
 	if stripped.begins_with("var "):
 		_check_local_var(stripped, line)
-		return
-	if stripped.begins_with("@"):
-		var annotation: RegExMatch = _re_bad_annotation.search(stripped)
-		_errors.append(["Unknown annotation '@%s'" % (annotation.get_string(1) if annotation else stripped), line])
 		return
 	_track_braces(stripped, line)
 	if stripped.ends_with("{"):
@@ -164,6 +171,10 @@ func _track_braces(stripped: String, line: int) -> void:
 
 
 func _open_block(header: String, line: int) -> void:
+	var event: RegExMatch = _re_event_header.search(header)
+	if event != null:
+		_open_event_block(event.get_string(1), event.get_string(2).strip_edges(), line)
+		return
 	var colon: int = header.find(":")
 	var base_part: String = header.substr(0, colon if colon != -1 else header.length()).strip_edges()
 	var state_part: String = header.substr(colon + 1).strip_edges().to_lower() if colon != -1 else ""
@@ -204,6 +215,52 @@ func _open_block(header: String, line: int) -> void:
 		var state_name: String = raw_state.strip_edges().trim_prefix(":").strip_edges()
 		if not state_name.is_empty() and not state_name.begins_with(":") and not _known_states.has(state_name):
 			_errors.append(["Unknown state ':%s'" % state_name, line])
+
+
+func _open_event_block(event_name: String, args_text: String, line: int) -> void:
+	var event_key: String = GdssValue.LEGACY_EVENTS.get(event_name, event_name) + "()"
+	var enclosing: Frame = _frame()
+	if _brace_depth == 1:
+		_errors.append(["Event block '%s' needs an enclosing selector" % event_key, line])
+	_frames.append(Frame.new(event_key, enclosing.type, true))
+	if not args_text.is_empty():
+		_errors.append(["Event blocks take no arguments. Use annotations instead, like @hold(0.3s) %s() { }" % event_name, line])
+	var annotations: Dictionary = _annotations
+	_annotations = {}
+	if annotations.is_empty():
+		return
+	if event_key == "on_show()" or event_key == "on_hide()":
+		_errors.append(["'%s' doesn't take annotations" % event_key, annotations.values().front()])
+	elif annotations.has("repeat") and GdssValue.is_hold(annotations):
+		_errors.append(["@repeat can't be combined with @hold, @until_next, @until_signal or @while_true", annotations.get("repeat")])
+
+
+func _take_annotations(text: String, line: int) -> String:
+	var rest: String = text
+	while rest.begins_with("@"):
+		var found: RegExMatch = _re_annotation.search(rest)
+		if found == null:
+			_errors.append(["Unknown annotation '%s'" % rest, line])
+			return ""
+		var name: String = found.get_string(1)
+		var args: PackedStringArray = []
+		for arg: String in GdssLexer.split_args(found.get_string(2)):
+			if not arg.strip_edges().is_empty():
+				args.append(arg.strip_edges())
+		var error: String = GdssValue.parse_event_annotation(name, args).get(1)
+		if not error.is_empty():
+			_errors.append([error, line])
+		elif _annotations.has(name):
+			_errors.append(["@%s is used twice on the same event" % name, line])
+		_annotations.set(name, line)
+		rest = rest.substr(found.get_end()).strip_edges()
+	return rest
+
+
+func _drop_annotations() -> void:
+	for name: String in _annotations:
+		_errors.append(["@%s only works right before an event block, like @%s pressed() { }" % [name, name], _annotations.get(name)])
+	_annotations = {}
 
 
 func _check_property(stripped: String, line: int) -> void:
@@ -563,10 +620,11 @@ func _check_prop_value(value_str: String, prop: GdssProp, prop_name: String, kno
 				if enum_keys.is_empty() or not enum_keys.has(value_str.to_upper()):
 					errors.append(["Property '%s' expects an integer value, got '%s'" % [prop_name, value_str], line])
 		GDSS.Type.FLOAT:
-			if prop_name == "transition_time" and GdssParser.scoped_duration(GdssLexer.tokenize_value(value_str)) != null:
-				pass
-			elif not GdssParser.is_numeric_token(value_str):
+			if not GdssParser.is_numeric_token(value_str):
 				errors.append(["Property '%s' expects a float value, got '%s'" % [prop_name, value_str], line])
+		GDSS.Type.TIME:
+			if not value_str.is_valid_float() and GdssValue.parse_time(value_str) == null and GdssParser.scoped_duration(GdssLexer.tokenize_value(value_str)) == null:
+				errors.append(["Property '%s' expects a time like 0.2s or 200ms, got '%s'" % [prop_name, value_str], line])
 		GDSS.Type.AUDIO:
 			errors.append(["Property '%s' expects sound(\"res://...\") or a $resource, got '%s'" % [prop_name, value_str], line])
 		GDSS.Type.BOOLEAN:

@@ -21,6 +21,14 @@ Button {
 """
 
 
+const FIXTURE_GRADIENT: String = """
+@global var top: "#112233"
+Button {
+	bg_color: linear_gradient($top, "#000000", 90)
+}
+"""
+
+
 func run(t: TC) -> void:
 	if not GDSS.gpu_panels_enabled():
 		return
@@ -42,6 +50,7 @@ func run(t: TC) -> void:
 	button.free()
 	await _check_fade_lifecycle(t)
 	await _check_redraw_skip(t)
+	await _check_gradient_global(t)
 	_check_tree_exit_release(t)
 
 
@@ -102,5 +111,24 @@ func _check_redraw_skip(t: TC) -> void:
 	GDSS.blur_quality = GDSS.BlurQuality.LOW
 	t.check(not renderer.is_current(ci, rect, stylebox._style_revision), "a render setting change forces a redraw")
 	GDSS.blur_quality = quality
+	RenderingServer.free_rid(ci)
+	button.free()
+
+
+func _check_gradient_global(t: TC) -> void:
+	t.apply_fixture(FIXTURE_GRADIENT)
+	var button: Button = t.make_styled_button()
+	var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(button)
+	var ci: RID = RenderingServer.canvas_item_create()
+	var rect: Rect2 = Rect2(0, 0, 120, 40)
+	stylebox.draw(ci, rect)
+	t.check_eq(stylebox._gpu.params().get(&"u_fill_a"), Color("#112233"), "a gradient reads its global")
+	GDSS.set_global_var("top", Color.RED)
+	await t.await_frames(1)
+	t.check(not stylebox._gpu.is_current(ci, rect, stylebox._style_revision), "a gradient rebuilt in place forces a redraw")
+	stylebox.draw(ci, rect)
+	t.check_eq(stylebox._gpu.params().get(&"u_fill_a"), Color.RED, "the redrawn gradient uses the new global")
+	GDSS.reset_global_vars()
+	await t.await_frames(1)
 	RenderingServer.free_rid(ci)
 	button.free()

@@ -34,6 +34,7 @@ enum Type {
 	VECTOR2,
 	AUDIO,
 	CLIP_PATH,
+	TIME,
 }
 
 enum CursorType {

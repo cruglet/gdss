@@ -70,7 +70,7 @@ func _get_property_list() -> Array[Dictionary]:
 	
 	match type:
 		GDSS.Type.INT: props.append({"name": "default_value", "type": TYPE_INT})
-		GDSS.Type.FLOAT: props.append({"name": "default_value", "type": TYPE_FLOAT})
+		GDSS.Type.FLOAT, GDSS.Type.TIME: props.append({"name": "default_value", "type": TYPE_FLOAT})
 		GDSS.Type.BOOLEAN: props.append({"name": "default_value", "type": TYPE_BOOL})
 		GDSS.Type.COLOR: props.append({"name": "default_value", "type": TYPE_COLOR})
 		GDSS.Type.COMPOSITE4: props.append({"name": "default_value", "type": TYPE_VECTOR4I})
@@ -114,7 +114,7 @@ func get_default_value() -> Variant:
 	match type:
 		GDSS.Type.INT, GDSS.Type.CURSOR, GDSS.Type.TRANSITION_TYPE, GDSS.Type.TRANSITION_FUNC:
 			return 0
-		GDSS.Type.FLOAT:
+		GDSS.Type.FLOAT, GDSS.Type.TIME:
 			return 0.0
 		GDSS.Type.BOOLEAN:
 			return false
@@ -141,6 +141,7 @@ func get_info() -> Dictionary:
 	match type:
 		GDSS.Type.INT: type_name = "INT"
 		GDSS.Type.FLOAT: type_name = "FLOAT"
+		GDSS.Type.TIME: type_name = "TIME"
 		GDSS.Type.BOOLEAN: type_name = "BOOLEAN"
 		GDSS.Type.COLOR: type_name = "COLOR"
 		GDSS.Type.COMPOSITE: type_name = "COMPOSITE"

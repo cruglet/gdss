@@ -31,6 +31,7 @@ static var _re_resources: RegEx = RegEx.create_from_string(r"^@resources\b")
 static var _re_config: RegEx = RegEx.create_from_string(r"^@config\b")
 static var _re_entry: RegEx = RegEx.create_from_string(r"^(\w+)\s*[:=]")
 static var _re_node_open: RegEx = RegEx.create_from_string(r"^([\w][\w\s,]*)(?::(\w+))?\s*\{")
+static var _re_annotation_args: RegEx = RegEx.create_from_string(r"@(\w+)\s*\(([^)]*)$")
 static var _re_variant_open: RegEx = RegEx.create_from_string(r"^:([\w][\w\s,:]*)?\s*\{")
 static var _re_scheme_open: RegEx = RegEx.create_from_string(r"^@scheme\s+(\w+)")
 static var _re_scheme_head_parent: RegEx = RegEx.create_from_string(r"^\s*@scheme\s+(\w+)\s+extends\s+(\w*)$")
@@ -130,7 +131,7 @@ func _on_text_changed() -> void:
 		editor.request_code_completion(true)
 		return
 	if word.is_empty():
-		if not (_scheme_header_mode().get("mode", "") as String).is_empty():
+		if not (_scheme_header_mode().get("mode", "") as String).is_empty() or not _annotation_call().is_empty():
 			editor.request_code_completion(true)
 			return
 		var context: Dictionary = _get_context()
@@ -157,6 +158,10 @@ func _on_completion_requested() -> void:
 func _update_code_hint(_word: String) -> void:
 	var line: String = editor.get_line(editor.get_caret_line())
 	var col: int = mini(editor.get_caret_column(), line.length())
+	var annotation: Dictionary = _annotation_call()
+	if not annotation.is_empty():
+		_show_hint(_annotation_hint(annotation.get("name")))
+		return
 	var paren_pos: int = line.rfind("(", col)
 	if paren_pos != -1:
 		var before_paren: String = line.substr(0, paren_pos).strip_edges()
@@ -313,6 +318,13 @@ func _update_completions(word: String) -> void:
 		editor.update_code_completion_options(true)
 		return
 	
+	var annotation: Dictionary = _annotation_call()
+	if not annotation.is_empty():
+		if annotation.get("name") == "until_signal":
+			_complete_signal_names(annotation.get("partial"))
+		editor.update_code_completion_options(true)
+		return
+	
 	var context: Dictionary = _get_context()
 	
 	match context.get("type", "top_level"):
@@ -328,6 +340,8 @@ func _update_completions(word: String) -> void:
 				_complete_nodes(_strip_combinator(word))
 			elif word.begins_with(":"):
 				_complete_states(word.trim_prefix(":"), context.get("style", ""))
+			elif word.begins_with("@"):
+				_complete_event_annotations(word)
 			else:
 				_complete_properties(word, context.get("style", ""))
 				_complete_events(word, context.get("style", ""))
@@ -407,6 +421,42 @@ func _complete_properties(word: String, style_name: String) -> void:
 			var sub: String = prop_def.composite_of.get(idx)
 			if _matches(sub, word):
 				editor.add_code_completion_option(CodeEdit.KIND_MEMBER, sub, sub + ": ", _completion_color, sub_icon)
+
+
+func _annotation_call() -> Dictionary:
+	var line: String = editor.get_line(editor.get_caret_line())
+	var found: RegExMatch = _re_annotation_args.search(line.substr(0, mini(editor.get_caret_column(), line.length())))
+	if found == null or not GdssValue.EVENT_ANNOTATIONS.has(found.get_string(1)) or _get_context().get("type", "top_level") == "top_level":
+		return {}
+	return {"name": found.get_string(1), "partial": found.get_string(2).strip_edges()}
+
+
+func _annotation_hint(name: String) -> String:
+	match GdssValue.EVENT_ANNOTATIONS.get(name):
+		"time":
+			return "@%s(time), like 0.3s or 300ms" % name
+		"signal":
+			return "@%s(\"signal\")" % name
+		"count":
+			return "@%s(times)" % name
+	return "@" + name
+
+
+func _complete_signal_names(partial: String) -> void:
+	var style_name: String = _get_context().get("style", "")
+	var signals: Array[String] = _get_user_events(style_name)
+	signals.append_array(_events.get(style_name, []))
+	var typed: String = GdssValue.unquote(partial.trim_prefix("\"").trim_prefix("'"))
+	for sig: String in signals:
+		if _matches(sig, typed):
+			editor.add_code_completion_option(CodeEdit.KIND_SIGNAL, sig, "\"%s\"" % sig, _completion_color, _get_icon(&"Signal"))
+
+
+func _complete_event_annotations(word: String) -> void:
+	for name: String in GdssValue.EVENT_ANNOTATIONS:
+		if _matches("@" + name, word):
+			var insert: String = name + (" " if (GdssValue.EVENT_ANNOTATIONS.get(name) as String).is_empty() else "(")
+			editor.add_code_completion_option(CodeEdit.KIND_PLAIN_TEXT, "@" + name, insert, _completion_color, _get_icon(&"MemberAnnotation"))
 
 
 func _complete_events(word: String, style_name: String) -> void:
@@ -623,7 +673,7 @@ func _get_prop_icon(prop_def: GdssProp) -> Texture2D:
 			return _get_icon(&"Color")
 		GDSS.Type.INT:
 			return _get_icon(&"int")
-		GDSS.Type.FLOAT:
+		GDSS.Type.FLOAT, GDSS.Type.TIME:
 			return _get_icon(&"float")
 		GDSS.Type.BOOLEAN:
 			return _get_icon(&"bool")
@@ -659,6 +709,7 @@ func _get_context() -> Dictionary:
 		var comment_idx: int = line.find("#")
 		if comment_idx != -1:
 			line = line.substr(0, comment_idx).strip_edges()
+		line = GdssValue.strip_annotations(line)
 		if line.is_empty():
 			continue
 		

@@ -21,6 +21,18 @@ const VARIATIONS_KEY: String = "_variations"
 const DESCENDANTS_KEY: String = "_descendants"
 const VARS_KEY: String = "_vars"
 const ANCESTOR_STATE_PREFIX: String = "@"
+const EVENT_OPTIONS_KEY: String = "__gdss_event__"
+const EVENT_ANNOTATIONS: Dictionary[String, String] = {
+	"hold": "time",
+	"until_next": "",
+	"until_signal": "signal",
+	"while_true": "",
+	"delay": "time",
+	"cooldown": "time",
+	"repeat": "count",
+}
+const HOLD_ANNOTATIONS: PackedStringArray = ["hold", "until_next", "until_signal", "while_true"]
+const NO_OPTIONS: Dictionary = {}
 const LEGACY_EVENTS: Dictionary[String, String] = {
 	"on_pressed": "pressed",
 	"on_focus": "focus_entered",
@@ -29,6 +41,71 @@ const LEGACY_EVENTS: Dictionary[String, String] = {
 	"on_mouse_exited": "mouse_exited",
 	"on_toggled": "toggled",
 }
+
+
+static var _re_annotations: RegEx = RegEx.create_from_string(r"^(?:@\w+\s*(?:\([^)]*\))?\s*)+")
+
+
+static func parse_time(token: String) -> Variant:
+	var text: String = token.strip_edges()
+	for unit: String in ["ms", "s"]:
+		var number: String = text.trim_suffix(unit)
+		if number != text:
+			if not number.is_valid_float():
+				return null
+			return number.to_float() / (1000.0 if unit == "ms" else 1.0)
+	return null
+
+
+static func parse_event_annotation(name: String, args: PackedStringArray) -> Array:
+	if not EVENT_ANNOTATIONS.has(name):
+		return [null, "Unknown annotation '@%s'" % name]
+	match EVENT_ANNOTATIONS.get(name):
+		"time":
+			var seconds: Variant = parse_time(args.get(0)) if args.size() == 1 else null
+			if seconds == null or float(seconds) <= 0.0:
+				return [null, "@%s needs a time, like @%s(0.3s) or @%s(300ms)" % [name, name, name]]
+			return [seconds, ""]
+		"signal":
+			var sig: String = unquote(args.get(0)) if args.size() == 1 else ""
+			if not sig.is_valid_ascii_identifier():
+				return [null, "@%s needs a signal name, like @%s(\"mouse_exited\")" % [name, name]]
+			return [sig, ""]
+		"count":
+			if args.size() != 1 or not args.get(0).strip_edges().is_valid_int() or args.get(0).to_int() < 1:
+				return [null, "@%s needs a whole number of times, like @%s(3)" % [name, name]]
+			return [args.get(0).to_int(), ""]
+	if not args.is_empty():
+		return [null, "@%s takes no arguments" % name]
+	return [true, ""]
+
+
+static func strip_annotations(line: String) -> String:
+	var found: RegExMatch = _re_annotations.search(line)
+	return line.substr(found.get_end()) if found != null else line
+
+
+static func event_options(entry: Dictionary, event_key: String) -> Dictionary:
+	var state_dict: Variant = entry.get(event_key)
+	if state_dict is Dictionary:
+		var options: Variant = (state_dict as Dictionary).get(EVENT_OPTIONS_KEY)
+		if options is Dictionary:
+			return options
+	return NO_OPTIONS
+
+
+static func is_hold(options: Dictionary) -> bool:
+	for key: String in HOLD_ANNOTATIONS:
+		if options.has(key):
+			return true
+	return false
+
+
+static func unquote(text: String) -> String:
+	var stripped: String = text.strip_edges()
+	if stripped.length() >= 2 and (stripped.begins_with("\"") and stripped.ends_with("\"") or stripped.begins_with("'") and stripped.ends_with("'")):
+		return stripped.substr(1, stripped.length() - 2)
+	return stripped
 
 
 static func merge_scoped_time(existing: Variant, incoming: Variant) -> Variant:

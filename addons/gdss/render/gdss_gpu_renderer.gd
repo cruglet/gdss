@@ -20,6 +20,7 @@ var _bound: ShaderMaterial = null
 var _quad: Rect2 = Rect2()
 var _xform: Transform2D = Transform2D.IDENTITY
 var _emitted: bool = false
+var _visible: bool = true
 var _warned_clip: bool = false
 var _fade: GdssTextureFade = null
 var _drawn_revision: int = -1
@@ -85,6 +86,7 @@ func _ensure_canvas_item(to_canvas_item: RID, want_blur: bool = false) -> void:
 		canvas_item = RenderingServer.canvas_item_create()
 		_is_blur = want_blur
 		RenderingServer.canvas_item_set_draw_behind_parent(canvas_item, true)
+		_visible = true
 		RenderingServer.canvas_item_set_copy_to_backbuffer(canvas_item, want_blur, Rect2())
 		parent_item = RID()
 		_bound = null
@@ -117,6 +119,13 @@ func release() -> void:
 	_bound = null
 	_params = _NONE
 	_emitted = false
+
+
+func set_visible(visible: bool) -> void:
+	if _visible == visible or not canvas_item.is_valid():
+		return
+	_visible = visible
+	RenderingServer.canvas_item_set_visible(canvas_item, visible)
 
 
 func _set_param(key: StringName, value: Variant) -> void:

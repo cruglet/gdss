@@ -69,6 +69,32 @@ The stylesheet is saved to `res://theme.tgdss` by default. You can change that i
 
 - Event blocks play once when a signal fires, like `mouse_exited() { sfx: $UNHOVER }`. Any signal on the node works, including your script's own (`my_signal() { ... }`), and only the signals a sheet actually uses get connected. `on_show()` and `on_hide()` animate visibility changes.
 
+- Annotations above an event block (or in front of it on the same line) change how it plays, and they combine freely:
+
+	```
+	@delay(400ms) @until_signal("mouse_exited")
+	mouse_entered() { ... }
+	
+	@while_true toggled() { ... }
+	
+	@cooldown(0.1s)
+	value_changed() { sfx: $TICK }
+	```
+
+	| Annotation | Effect |
+	| --- | --- |
+	| `@hold(time)` | holds the style for a while, counted from the signal |
+	| `@until_next` | holds until another event or a state change |
+	| `@until_signal("name")` | holds until that signal fires |
+	| `@while_true` | holds while the signal's first argument is true |
+	| `@delay(time)` | waits before playing; `@until_signal` firing first cancels it |
+	| `@cooldown(time)` | ignores the signal again until the time passes |
+	| `@repeat(count)` | plays the event several times in a row |
+
+	A held event tweens into the block with its `transition_time`, stays there, then tweens back. When a hold has several conditions, the first one to happen ends it. A held event replaces any hold that's already running. A plain event that fires during a hold plays on top of the held style, unless the hold uses `@until_next`, in which case it ends the hold. `@repeat` doesn't combine with the hold annotations, and none of them apply to `on_show()` and `on_hide()`.
+
+- Times are written with a unit, like `0.3s` or `300ms`. `transition_time` takes them too, and a bare number there still means seconds.
+
 - Classes are named variants nested inside a selector, like `GhostButton { ... }`. You assign them to individual nodes in the Inspector, and they cascade on top of the base selector.
 
 - "Composite" types have multiple components. `border`, for example, can be set with something like `border: 2 2 2 2` or with `border_left: 2`, `border_right: 2`, and so on. Composite types also take a shorthand, so `border: 2` expands into `border: 2 2 2 2`.

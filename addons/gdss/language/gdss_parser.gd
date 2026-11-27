@@ -183,6 +183,7 @@ static func _ensure_selector(result: Dictionary, selector: String, _known_states
 
 
 static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, parent_selector: String, known_states: PackedStringArray, owner_is_base_type: bool = false) -> int:
+	var pending: Dictionary = {}
 	while pos < tokens.size():
 		var token: String = tokens.get(pos)
 		if token == "}":
@@ -190,6 +191,14 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 		
 		var next: String = tokens.get(pos + 1) if pos + 1 < tokens.size() else ""
 		var next2: String = tokens.get(pos + 2) if pos + 2 < tokens.size() else ""
+		var annotations: Dictionary = pending
+		if not pending.is_empty():
+			pending = {}
+		
+		if token.begins_with("@") and token.length() > 1:
+			pos = _parse_annotation(tokens, pos, annotations)
+			pending = annotations
+			continue
 		
 		if token == "var" and next2 == ":" and not next.is_empty():
 			if parent_selector.is_empty():
@@ -257,8 +266,11 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 			while close < tokens.size() and tokens.get(close) != ")":
 				close += 1
 			if not parent_selector.is_empty() and close + 1 < tokens.size() and tokens.get(close + 1) == "{":
+				var event_key: String = GdssValue.LEGACY_EVENTS.get(token, token) + "()"
 				_ensure_selector(result, parent_selector, known_states)
-				pos = _parse_props_into(tokens, close + 2, result, parent_selector, GdssValue.LEGACY_EVENTS.get(token, token) + "()", known_states)
+				if not annotations.is_empty() and event_key != "on_show()" and event_key != "on_hide()":
+					(result.get(parent_selector).get_or_add(event_key, {}) as Dictionary).set(GdssValue.EVENT_OPTIONS_KEY, annotations)
+				pos = _parse_props_into(tokens, close + 2, result, parent_selector, event_key, known_states)
 			else:
 				pos = close + 1
 			continue
@@ -341,7 +353,7 @@ static func _has_comma_before_brace(tokens: Array[String], pos: int) -> bool:
 	while i < tokens.size():
 		if tokens.get(i) == "{":
 			return false
-		if tokens.get(i) == "}":
+		if tokens.get(i) == "}" or tokens.get(i) == "(":
 			return false
 		if tokens.get(i) == ":":
 			var after: String = tokens.get(i + 1) if i + 1 < tokens.size() else ""
@@ -523,6 +535,9 @@ static func _parse_value(parts: Array[String]) -> Variant:
 		var angle: Variant = _angle_literal(token)
 		if angle != null:
 			return angle
+		var seconds: Variant = GdssValue.parse_time(token)
+		if seconds != null:
+			return seconds
 		if token.is_valid_int():
 			return int(token)
 		if token.is_valid_float():
@@ -532,17 +547,19 @@ static func _parse_value(parts: Array[String]) -> Variant:
 
 
 static func scoped_duration(parts: Array[String]) -> Variant:
-	if parts.size() != 2 or not is_numeric_token(parts.get(0)):
+	var seconds: Variant = GdssValue.parse_time(parts.get(0)) if parts.size() == 2 else null
+	if seconds == null and parts.size() == 2 and parts.get(0).is_valid_float():
+		seconds = parts.get(0).to_float()
+	if seconds == null:
 		return null
 	var listed: String = parts.get(1)
 	var quoted: bool = (listed.begins_with("\"") and listed.ends_with("\"")) \
 		or (listed.begins_with("'") and listed.ends_with("'"))
 	if not quoted or listed.length() < 2:
 		return null
-	var seconds: float = float(_angle_literal(parts.get(0)) if _angle_literal(parts.get(0)) != null else parts.get(0).to_float())
 	var map: Dictionary = {}
 	for name: String in listed.substr(1, listed.length() - 2).split(" ", false):
-		map.set(resolve_property(name.strip_edges()), seconds)
+		map.set(resolve_property(name.strip_edges()), float(seconds))
 	return null if map.is_empty() else {GdssValue.SCOPED_TIME_KEY: map}
 
 
@@ -573,6 +590,23 @@ static func resolve_deprecated(name: String, line: int) -> String:
 		_deprecation_notices.set(name, true)
 		push_warning("[GDSS] '%s' is deprecated, use '%s' instead (line %d)." % [name, replacement, line + 1])
 	return replacement
+
+
+static func _parse_annotation(tokens: Array[String], pos: int, annotations: Dictionary) -> int:
+	var name: String = tokens.get(pos).substr(1)
+	var args: PackedStringArray = []
+	pos += 1
+	if pos < tokens.size() and tokens.get(pos) == "(":
+		pos += 1
+		while pos < tokens.size() and tokens.get(pos) != ")":
+			if tokens.get(pos) != ",":
+				args.append(tokens.get(pos))
+			pos += 1
+		pos += 1
+	var parsed: Array = GdssValue.parse_event_annotation(name, args)
+	if (parsed.get(1) as String).is_empty():
+		annotations.set(name, parsed.get(0))
+	return pos
 
 
 static func _set_prop(result: Dictionary, selector: String, state: String, prop: String, value: Variant) -> void:

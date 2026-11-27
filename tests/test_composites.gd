@@ -24,6 +24,12 @@ Button {
 	Lift {
 		transform_scale_x: 2
 	}
+	Tab {
+		padding: 1 1 1 1
+		:pressed {
+			padding_left: 9
+		}
+	}
 }
 """
 
@@ -69,6 +75,12 @@ func run(t: TC) -> void:
 	var lift_stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(lifter)
 	t.check_eq(lift_stylebox._get_val("transform_scale"), Vector2(2.0, 1.5), "vector2 class component patches onto the base vector")
 	lifter.free()
+	var tab: Button = Button.new()
+	t.add_styled(tab)
+	GDSS.add_class(tab, "Tab")
+	var tab_stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(tab)
+	t.check_eq(tab_stylebox._get_val_cached("padding", tab_stylebox._resolve_entry(), "pressed", null), Vector4i(9, 1, 1, 1), "a class state patch lands on the class's own composite, not the base type's")
+	tab.free()
 
 
 func _check_shorthand(t: TC) -> void:

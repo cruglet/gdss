@@ -162,6 +162,8 @@ func get_default_events() -> PackedStringArray:
 
 
 func bind_canvas_item(canvas_item: Node) -> void:
+	if canvas_item is CanvasItem and _has_slots() and not canvas_item.is_connected(&"draw", _end_slot_pass):
+		canvas_item.connect(&"draw", _end_slot_pass, CONNECT_APPEND_SOURCE_OBJECT)
 	if _syncs_on_draw():
 		if not canvas_item.is_connected(&"draw", _sync_state_on_draw):
 			canvas_item.connect(&"draw", _sync_state_on_draw, CONNECT_APPEND_SOURCE_OBJECT)
@@ -172,6 +174,8 @@ func bind_canvas_item(canvas_item: Node) -> void:
 
 
 func unbind_canvas_item(canvas_item: Node) -> void:
+	if canvas_item is CanvasItem and canvas_item.is_connected(&"draw", _end_slot_pass):
+		canvas_item.disconnect(&"draw", _end_slot_pass)
 	if canvas_item.is_connected(&"draw", _sync_state_on_draw):
 		canvas_item.disconnect(&"draw", _sync_state_on_draw)
 	for event: String in _state_events():
@@ -187,6 +191,15 @@ func _state_events() -> PackedStringArray:
 
 func _syncs_on_draw() -> bool:
 	return not is_static and not Engine.is_editor_hint() and not get_events().is_empty()
+
+
+func _has_slots() -> bool:
+	return is_static and states.size() > 1
+
+
+func _end_slot_pass(canvas_item: Node) -> void:
+	for stylebox: GdssStylebox in GdssNodeBinder.get_slots(canvas_item).values():
+		stylebox._end_draw_pass()
 
 
 func _sync_state_on_draw(canvas_item: Node) -> void:

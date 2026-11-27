@@ -77,7 +77,7 @@ func _build_properties_code() -> void:
 	_make_prop("transform_scale", GDSS.Type.VECTOR2, Vector2.ONE, GdssProp.Category.NODE_PROPERTY)
 	_make_prop("transform_visual_only", GDSS.Type.BOOLEAN, true, GdssProp.Category.NODE_PROPERTY)
 	_make_prop("transition_func", GDSS.Type.TRANSITION_FUNC, 0, GdssProp.Category.STYLE)
-	_make_prop("transition_time", GDSS.Type.FLOAT, 0.0, GdssProp.Category.STYLE)
+	_make_prop("transition_time", GDSS.Type.TIME, 0.0, GdssProp.Category.STYLE)
 	_make_prop("transition_type", GDSS.Type.TRANSITION_TYPE, 1, GdssProp.Category.STYLE)
 
 
