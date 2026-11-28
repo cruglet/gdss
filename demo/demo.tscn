@@ -1,768 +1,974 @@
 [gd_scene format=3 uid="uid://e60ipkqqr145"]
 
-[ext_resource type="Script" uid="uid://b34dwnq1cakei" path="res://demo/demo.gd" id="1_d6po2"]
-[ext_resource type="Texture2D" uid="uid://brsvagw6ydiae" path="res://meta/icon.png" id="2_dar0o"]
-[ext_resource type="Script" uid="uid://bf00wqmhix504" path="res://demo/glass_drag.gd" id="3_drag"]
+[ext_resource type="Script" path="res://demo/demo.gd" id="1_j5lb4"]
+[ext_resource type="JSON" path="res://benchmark/gdss_version_history.json" id="2_u10mr"]
+[ext_resource type="PackedScene" path="res://demo/list_row.tscn" id="3_onu7k"]
+[ext_resource type="Script" path="res://demo/search_field.gd" id="4_s1s6j"]
 
-[node name="Demo" type="Control" unique_id=586769213 node_paths=PackedStringArray("frosted", "liquid", "switch_button", "strength_slider", "refraction_slider", "strength_value", "refraction_value", "anim_card", "menu_btn")]
+[node name="Demo" type="Control" unique_id=976266638 node_paths=PackedStringArray("scroll", "scheme_button", "randomize_button", "slider", "slider_value", "progress", "blur_pane", "blur_slider", "blur_value", "refraction_pane", "refraction_slider", "refraction_value", "state_tabs", "state_swatch", "state_label", "search", "add_item_button", "dismiss_all_button", "list", "bench_tabs", "bench_title", "bench_bars", "bench_values", "replay_button", "benchmark_button", "modal", "modal_cancel", "modal_confirm", "toast", "toast_label")]
 layout_mode = 3
-anchors_preset = 15
+anchors_preset = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-script = ExtResource("1_d6po2")
-frosted = NodePath("Frosted")
-liquid = NodePath("Liquid")
-switch_button = NodePath("App/Margin/Content/Header/Toolbar/SchemeButton")
-strength_slider = NodePath("App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/StrengthSlider")
-refraction_slider = NodePath("App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/RefractionSlider")
-strength_value = NodePath("App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/StrengthValue")
-refraction_value = NodePath("App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/RefractionValue")
-anim_card = NodePath("AnimCard")
-menu_btn = NodePath("App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content/ButtonRow/GlassMenuButton")
+script = ExtResource("1_j5lb4")
+scroll = NodePath("Scroll")
+scheme_button = NodePath("Header/Margin/Row/SchemeButton")
+randomize_button = NodePath("Header/Margin/Row/RandomizeButton")
+slider = NodePath("Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Slider/Slider")
+slider_value = NodePath("Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Slider/Value")
+progress = NodePath("Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Progress/Progress")
+blur_pane = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop/BlurPane")
+blur_slider = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Blur/BlurSlider")
+blur_value = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Blur/Value")
+refraction_pane = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop/RefractionPane")
+refraction_slider = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Refraction/RefractionSlider")
+refraction_value = NodePath("Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Refraction/Value")
+state_tabs = NodePath("Scroll/Gutter/Body/Columns/Right/States/Margin/Column/StateTabs")
+state_swatch = NodePath("Scroll/Gutter/Body/Columns/Right/States/Margin/Column/StateSwatch")
+state_label = NodePath("Scroll/Gutter/Body/Columns/Right/States/Margin/Column/StateSwatch/Text")
+search = NodePath("Scroll/Gutter/Body/List/Margin/Column/Head/Search")
+add_item_button = NodePath("Scroll/Gutter/Body/List/Margin/Column/Head/AddItem")
+dismiss_all_button = NodePath("Scroll/Gutter/Body/List/Margin/Column/Head/DismissAll")
+list = NodePath("Scroll/Gutter/Body/List/Margin/Column/Rows")
+bench_data = ExtResource("2_u10mr")
+bench_tabs = NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Metrics")
+bench_title = NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/MetricHead/Titles/Title")
+bench_bars = [NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track0/Bar"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track1/Bar"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track2/Bar"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track3/Bar")]
+bench_values = [NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values/V0"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values/V1"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values/V2"), NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values/V3")]
+replay_button = NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Head/Replay")
+benchmark_button = NodePath("Scroll/Gutter/Body/Benchmark/Margin/Column/Head/RunBenchmark")
+modal = NodePath("Modal")
+modal_cancel = NodePath("Modal/Center/Dialog/Margin/Column/Actions/Cancel")
+modal_confirm = NodePath("Modal/Center/Dialog/Margin/Column/Actions/Run")
+toast = NodePath("Toast")
+toast_label = NodePath("Toast/Margin/Text")
+row_scene = ExtResource("3_onu7k")
 metadata/gdss_mode = 1
 
-[node name="App" type="PanelContainer" parent="." unique_id=2021423164]
-layout_mode = 1
-anchors_preset = 15
+[node name="App" type="Panel" parent="." unique_id=2138059627]
+layout_mode = 0
 anchor_right = 1.0
 anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
 
-[node name="Margin" type="MarginContainer" parent="App" unique_id=1992414279]
-layout_mode = 2
-theme_override_constants/margin_left = 32
-theme_override_constants/margin_top = 28
-theme_override_constants/margin_right = 32
-theme_override_constants/margin_bottom = 28
-
-[node name="Content" type="VBoxContainer" parent="App/Margin" unique_id=839590054]
-layout_mode = 2
-theme_override_constants/separation = 28
-
-[node name="Header" type="HBoxContainer" parent="App/Margin/Content" unique_id=1751457523]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="TitleBlock" type="VBoxContainer" parent="App/Margin/Content/Header" unique_id=1205716059]
-layout_mode = 2
-theme_override_constants/separation = 4
-
-[node name="Title" type="Label" parent="App/Margin/Content/Header/TitleBlock" unique_id=1622755213]
-layout_mode = 2
-text = "GDSS Demo"
-metadata/gdss_classes = PackedStringArray("Heading")
-
-[node name="Subtitle" type="Label" parent="App/Margin/Content/Header/TitleBlock" unique_id=761007543]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "every item below is styled using GDSS"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="Toolbar" type="HBoxContainer" parent="App/Margin/Content/Header" unique_id=1788000834]
-layout_mode = 2
-size_flags_horizontal = 10
-size_flags_vertical = 4
-theme_override_constants/separation = 10
-
-[node name="SchemeButton" type="Button" parent="App/Margin/Content/Header/Toolbar" unique_id=1880677292]
-layout_mode = 2
-text = "Switch to light"
-
-[node name="RandomizeButton" type="Button" parent="App/Margin/Content/Header/Toolbar" unique_id=1591495258]
-layout_mode = 2
-text = "Randomize accent"
-metadata/gdss_classes = PackedStringArray("GhostButton")
-
-[node name="Scroll" type="ScrollContainer" parent="App/Margin/Content" unique_id=72098766]
-layout_mode = 2
-size_flags_vertical = 3
-follow_focus = true
+[node name="Scroll" type="ScrollContainer" parent="." unique_id=1066553057]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
 horizontal_scroll_mode = 0
 
-[node name="Body" type="HBoxContainer" parent="App/Margin/Content/Scroll" unique_id=284268797]
+[node name="Gutter" type="MarginContainer" parent="Scroll" unique_id=1769896980]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_vertical = 3
-theme_override_constants/separation = 24
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 112
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 32
 
-[node name="LeftColumn" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body" unique_id=247773889]
+[node name="Body" type="VBoxContainer" parent="Scroll/Gutter" unique_id=744255322]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 20
 
-[node name="BasicsCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn" unique_id=306522641]
+[node name="Columns" type="HBoxContainer" parent="Scroll/Gutter/Body" unique_id=1847672000]
+layout_mode = 2
+theme_override_constants/separation = 20
+
+[node name="Left" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns" unique_id=862556373]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
+
+[node name="Buttons" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Left" unique_id=522868086]
 layout_mode = 2
 metadata/gdss_classes = PackedStringArray("CardPanel")
 
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard" unique_id=1014759718]
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons" unique_id=1308108146]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
 
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin" unique_id=1949375790]
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin" unique_id=267007163]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content" unique_id=1876709188]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "buttons & labels"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="LabelBlock" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content" unique_id=70187340]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="CardTitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content/LabelBlock" unique_id=1473523978]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Default label"
-
-[node name="CardSubtitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content/LabelBlock" unique_id=2023244405]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "Subtitle label"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="ButtonRow" type="HFlowContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content" unique_id=24006339]
-layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 10
-
-[node name="DefaultButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content/ButtonRow" unique_id=545034057]
-layout_mode = 2
-text = "Button"
-
-[node name="GhostButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/BasicsCard/Margin/Content/ButtonRow" unique_id=1981248737]
-layout_mode = 2
-text = "Ghost Button"
-metadata/gdss_classes = PackedStringArray("GhostButton")
-
-[node name="TypographyCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn" unique_id=1777905595]
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard" unique_id=655935799]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
-
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin" unique_id=1940785112]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin/Content" unique_id=431464280]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "typography & calc"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="Lines" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin/Content" unique_id=1780916576]
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column" unique_id=1737644907]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="VariationLabel" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin/Content/Lines" unique_id=252124404]
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Head" unique_id=197624997]
 layout_mode = 2
-theme_type_variation = &"TooltipLabel"
-theme_override_colors/font_color = Color(0.23137255, 0.50980395, 0.9647059, 1)
-theme_override_font_sizes/font_size = 13
-text = "This line is styled via the \"TooltipLabel\" theme-type variation."
-autowrap_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="CalcLabel" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin/Content/Lines" unique_id=408403472]
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Head/Titles" unique_id=1492190909]
 layout_mode = 2
-text = "This line is sized with calc()."
-autowrap_mode = 2
-metadata/gdss_classes = PackedStringArray("CalcLabel")
+text = "Buttons"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
 
-[node name="MonoLabel" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/TypographyCard/Margin/Content/Lines" unique_id=994007867]
+[node name="Classes" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column" unique_id=1798448640]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "This line's typeface is loaded with font() in the stylesheet."
-autowrap_mode = 2
-metadata/gdss_classes = PackedStringArray("MonoLabel")
+theme_override_constants/separation = 12
 
-[node name="MotionCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn" unique_id=1724904822]
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Classes" unique_id=1131220785]
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
+text = "classes"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard" unique_id=880954214]
+[node name="Default" type="Button" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Classes" unique_id=762890141]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+text = "Button"
 
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin" unique_id=556842626]
+[node name="Ghost" type="Button" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Classes" unique_id=262401950]
 layout_mode = 2
-theme_override_constants/separation = 16
+text = "GhostButton"
+metadata/gdss_classes = PackedStringArray("GhostButton")
 
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin/Content" unique_id=578613518]
+[node name="Lift" type="Button" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Classes" unique_id=1002066735]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "transforms & events"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="ButtonRow" type="HFlowContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin/Content" unique_id=709494555]
-layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 10
-
-[node name="LiftButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin/Content/ButtonRow" unique_id=508500742]
-layout_mode = 2
-tooltip_text = "transform_scale + transform_position on :hover"
-text = "Hover me, I lift"
+text = "LiftButton"
 metadata/gdss_classes = PackedStringArray("LiftButton")
 
-[node name="BounceButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin/Content/ButtonRow" unique_id=2035804364]
+[node name="Disabled" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column" unique_id=1542222238]
 layout_mode = 2
-tooltip_text = "transform_scale inside pressed()"
-text = "Press me to bounce"
-metadata/gdss_classes = PackedStringArray("BounceButton")
+theme_override_constants/separation = 12
 
-[node name="ModulateButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/MotionCard/Margin/Content/ButtonRow" unique_id=911958447]
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Disabled" unique_id=1004119416]
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
-tooltip_text = "modulate on :hover, reset on exit"
-text = "Hover tints me"
-metadata/gdss_classes = PackedStringArray("ModulateButton")
+text = ":disabled"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="OverrideCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn" unique_id=2101498706]
+[node name="Disabled" type="Button" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Disabled" unique_id=2824839]
 layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
+disabled = true
+text = "Disabled"
 
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard" unique_id=450727837]
+[node name="Hold" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column" unique_id=1277434895]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/separation = 12
 
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard/Margin" unique_id=925605147]
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Hold" unique_id=2082724345]
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
-theme_override_constants/separation = 16
+text = "@hold(600ms) pressed()"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard/Margin/Content" unique_id=959579187]
+[node name="Flash" type="Button" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Hold" unique_id=1308074417]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "per-node overrides (gdss_overrides meta)"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+text = "Press me"
+metadata/gdss_classes = PackedStringArray("FlashButton")
 
-[node name="ButtonRow" type="HFlowContainer" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard/Margin/Content" unique_id=725776014]
+[node name="Dropdown" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column" unique_id=1601321557]
 layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 10
+theme_override_constants/separation = 12
 
-[node name="PlainButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard/Margin/Content/ButtonRow" unique_id=1699545124]
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Dropdown" unique_id=48018728]
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
-text = "Stylesheet button"
+text = "OptionButton"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="OverriddenButton" type="Button" parent="App/Margin/Content/Scroll/Body/LeftColumn/OverrideCard/Margin/Content/ButtonRow" unique_id=427518024]
+[node name="Option" type="OptionButton" parent="Scroll/Gutter/Body/Columns/Left/Buttons/Margin/Column/Dropdown" unique_id=973814487]
 layout_mode = 2
-tooltip_text = "bg_color: complement($accent)
-corner_radius: 999 999 999 999
-font_color: contrast(complement($accent))"
-text = "Same button + overrides"
-metadata/gdss_overrides = "bg_color: complement($accent)
-corner_radius: 999 999 999 999
-font_color: contrast(complement($accent))"
-
-[node name="MiddleColumn" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body" unique_id=518634446]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 20
-
-[node name="GradientCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn" unique_id=1717213198]
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard" unique_id=2091798373]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
-
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin" unique_id=256177929]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content" unique_id=269527092]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "gradients & fills"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="CardRow" type="GridContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content" unique_id=38762611]
-layout_mode = 2
-size_flags_vertical = 3
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-columns = 2
-
-[node name="LinearGradientCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow" unique_id=2020256979]
-custom_minimum_size = Vector2(0, 120)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-metadata/gdss_classes = PackedStringArray("LinearGradientCard")
-
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow/LinearGradientCard" unique_id=1270692392]
-layout_mode = 2
-text = "linear_gradient()"
-horizontal_alignment = 1
-vertical_alignment = 1
-metadata/gdss_classes = PackedStringArray("GlassLabel")
-
-[node name="RadialGradientCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow" unique_id=1372305971]
-custom_minimum_size = Vector2(0, 120)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-metadata/gdss_classes = PackedStringArray("RadialGradientCard")
-
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow/RadialGradientCard" unique_id=2095861281]
-layout_mode = 2
-text = "radial_gradient()"
-horizontal_alignment = 1
-vertical_alignment = 1
-metadata/gdss_classes = PackedStringArray("GlassLabel")
-
-[node name="BlurGradientCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow" unique_id=1780923855]
-custom_minimum_size = Vector2(0, 120)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-metadata/gdss_classes = PackedStringArray("GradientCard")
-
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow/BlurGradientCard" unique_id=740602859]
-layout_mode = 2
-text = "blur gradient"
-horizontal_alignment = 1
-vertical_alignment = 1
-metadata/gdss_classes = PackedStringArray("GlassLabel")
-
-[node name="TextureCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow" unique_id=1845641297]
-custom_minimum_size = Vector2(0, 120)
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-metadata/gdss_classes = PackedStringArray("TextureCard")
-
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/GradientCard/Margin/Content/CardRow/TextureCard" unique_id=229848664]
-layout_mode = 2
-text = "texture()"
-horizontal_alignment = 1
-vertical_alignment = 2
-metadata/gdss_classes = PackedStringArray("GlassLabel")
-metadata/gdss_overrides = "font_color: \"#ffffff\""
-
-[node name="SwatchCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn" unique_id=45524679]
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard" unique_id=361784446]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
-
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin" unique_id=769546229]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content" unique_id=1477600967]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "color methods on $accent (hit Randomize)"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="SwatchRow" type="HFlowContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content" unique_id=1565230182]
-layout_mode = 2
-theme_override_constants/h_separation = 12
-theme_override_constants/v_separation = 12
-
-[node name="MixSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=1898844730]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "mix($accent, WHITE, 0.5)"
-metadata/gdss_classes = PackedStringArray("SwatchMix")
-
-[node name="SaturateSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=1936318382]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "saturate($accent, 0.3)"
-metadata/gdss_classes = PackedStringArray("SwatchSaturate")
-
-[node name="DesaturateSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=1584914077]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "desaturate($accent, 0.4)"
-metadata/gdss_classes = PackedStringArray("SwatchDesaturate")
-
-[node name="InvertSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=1762977480]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "invert($accent)"
-metadata/gdss_classes = PackedStringArray("SwatchInvert")
-
-[node name="ComplementSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=417533343]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "complement($accent)"
-metadata/gdss_classes = PackedStringArray("SwatchComplement")
-
-[node name="HsvShiftSwatch" type="Panel" parent="App/Margin/Content/Scroll/Body/MiddleColumn/SwatchCard/Margin/Content/SwatchRow" unique_id=459809302]
-custom_minimum_size = Vector2(56, 56)
-layout_mode = 2
-tooltip_text = "hsv_shift($accent, 0.33)"
-metadata/gdss_classes = PackedStringArray("SwatchHsvShift")
-
-[node name="PerSideCardSection" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn" unique_id=1911554284]
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection" unique_id=781093468]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
-
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin" unique_id=1686402629]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content" unique_id=1395152823]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "per-side composite keys"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="Control" type="Control" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content" unique_id=1705274593]
-layout_mode = 2
-
-[node name="Well" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content" unique_id=1889814436]
-layout_mode = 2
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content/Well" unique_id=308020589]
-layout_mode = 2
-theme_override_constants/margin_left = 14
-theme_override_constants/margin_top = 14
-theme_override_constants/margin_right = 14
-theme_override_constants/margin_bottom = 14
-
-[node name="PerSideCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content/Well/Margin" unique_id=485901429]
-custom_minimum_size = Vector2(0, 84)
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("PerSideCard")
-
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/MiddleColumn/PerSideCardSection/Margin/Content/Well/Margin/PerSideCard" unique_id=679581823]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 12
-text = "top-left, bottom-right, border-bottom"
-horizontal_alignment = 1
-vertical_alignment = 1
-metadata/gdss_classes = PackedStringArray("Caption")
-
-[node name="GlassColumn" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body" unique_id=853777304]
-custom_minimum_size = Vector2(420, 0)
-layout_mode = 2
-theme_override_constants/separation = 20
-
-[node name="PopupCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn" unique_id=2105008895]
-layout_mode = 2
-metadata/gdss_classes = PackedStringArray("CardPanel")
-
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard" unique_id=2141314298]
-layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
-
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin" unique_id=1190336193]
-layout_mode = 2
-theme_override_constants/separation = 16
-
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content" unique_id=903947727]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "popups & menus"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="ButtonRow" type="HFlowContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content" unique_id=1978624291]
-layout_mode = 2
-theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 10
-
-[node name="GlassMenuButton" type="Button" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content/ButtonRow" unique_id=2049122222]
-layout_mode = 2
-tooltip_text = "A Control-based dropdown that refracts the dashboard behind it"
-text = "Glass menu ▾"
+selected = 0
+item_count = 3
+popup/item_0/text = "Option 1"
+popup/item_0/id = 0
+popup/item_1/text = "Option 2"
+popup/item_1/id = 1
+popup/item_2/text = "Option 3"
+popup/item_2/id = 2
 metadata/gdss_classes = PackedStringArray("GhostButton")
 
-[node name="ToggleCardButton" type="Button" parent="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content/ButtonRow" unique_id=1307390486]
+[node name="Effects" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Left" unique_id=930807595]
 layout_mode = 2
-tooltip_text = "Plays the on_show() / on_hide() transition"
-text = "Toggle card"
-metadata/gdss_classes = PackedStringArray("GhostButton")
-
-[node name="StageCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn" unique_id=413120891]
-layout_mode = 2
-size_flags_vertical = 3
 metadata/gdss_classes = PackedStringArray("CardPanel")
 
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/StageCard" unique_id=449505972]
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects" unique_id=1881773977]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
 
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/StageCard/Margin" unique_id=2014042603]
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin" unique_id=562107141]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 18
 
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/StageCard/Margin/Content" unique_id=1766201926]
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column" unique_id=1100002121]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "glass playground"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+theme_override_constants/separation = 12
 
-[node name="Backdrop" type="TextureRect" parent="App/Margin/Content/Scroll/Body/GlassColumn/StageCard/Margin/Content" unique_id=206069516]
-self_modulate = Color(1, 1, 1, 0.5019608)
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Head" unique_id=749647353]
 layout_mode = 2
-size_flags_vertical = 3
-mouse_filter = 2
-texture = ExtResource("2_dar0o")
-expand_mode = 1
-stretch_mode = 5
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="Caption" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/StageCard/Margin/Content" unique_id=630649045]
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Head/Titles" unique_id=1667078451]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 12
-text = "drag the glass buttons anywhere on the dashboard"
+text = "Effects"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Backdrop" type="Panel" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column" unique_id=1730323700]
+custom_minimum_size = Vector2(0, 150)
+clip_contents = true
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("Backdrop")
+
+[node name="BlurPane" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop" unique_id=1317170370]
+layout_mode = 0
+anchor_left = 0.05
+anchor_top = 0.2
+anchor_right = 0.47
+anchor_bottom = 0.8
+metadata/gdss_classes = PackedStringArray("BlurPane")
+
+[node name="Text" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop/BlurPane" unique_id=1728245827]
+layout_mode = 2
+text = "blur()"
 horizontal_alignment = 1
-autowrap_mode = 2
-metadata/gdss_classes = PackedStringArray("Caption")
+vertical_alignment = 1
 
-[node name="ControlCard" type="PanelContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn" unique_id=874632456]
+[node name="RefractionPane" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop" unique_id=242154287]
+layout_mode = 0
+anchor_left = 0.53
+anchor_top = 0.2
+anchor_right = 0.95
+anchor_bottom = 0.8
+metadata/gdss_classes = PackedStringArray("RefractionPane")
+
+[node name="Text" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Backdrop/RefractionPane" unique_id=244584934]
 layout_mode = 2
-metadata/gdss_classes = PackedStringArray("ControlBar")
+text = "liquid_blur()"
+horizontal_alignment = 1
+vertical_alignment = 1
 
-[node name="Margin" type="MarginContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard" unique_id=1184263164]
+[node name="Blur" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column" unique_id=118468773]
 layout_mode = 2
-theme_override_constants/margin_left = 22
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 22
-theme_override_constants/margin_bottom = 20
+theme_override_constants/separation = 12
 
-[node name="Content" type="VBoxContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin" unique_id=359466296]
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Blur" unique_id=1283537031]
+custom_minimum_size = Vector2(196, 0)
 layout_mode = 2
-theme_override_constants/separation = 16
+text = "Blur"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="SectionTitle" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content" unique_id=874522755]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "glass controls (@instance vars)"
-metadata/gdss_classes = PackedStringArray("SubtitleLabel")
-
-[node name="SliderGrid" type="GridContainer" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content" unique_id=849613161]
-layout_mode = 2
-theme_override_constants/h_separation = 16
-theme_override_constants/v_separation = 12
-columns = 3
-
-[node name="StrengthLabel" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=354489279]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Blur strength"
-
-[node name="StrengthSlider" type="HSlider" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=1185899350]
-custom_minimum_size = Vector2(150, 0)
+[node name="BlurSlider" type="HSlider" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Blur" unique_id=1604484682]
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 8.0
 step = 0.5
-value = 3.0
+value = 4.0
+metadata/gdss_classes = PackedStringArray("Detent")
 
-[node name="StrengthValue" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=1205877422]
-custom_minimum_size = Vector2(40, 0)
+[node name="Value" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Blur" unique_id=59042417]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "3.0"
+text = "4.0"
 horizontal_alignment = 2
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
 
-[node name="RefractionLabel" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=1720505044]
+[node name="Refraction" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column" unique_id=1148030247]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "Refraction"
+theme_override_constants/separation = 12
 
-[node name="RefractionSlider" type="HSlider" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=2003098094]
-custom_minimum_size = Vector2(150, 0)
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Refraction" unique_id=198552981]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = "Refraction"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="RefractionSlider" type="HSlider" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Refraction" unique_id=908146656]
+custom_minimum_size = Vector2(0, 20)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 max_value = 3.0
-step = 0.1
-value = 1.0
+step = 0.25
+value = 1.5
+metadata/gdss_classes = PackedStringArray("Detent")
 
-[node name="RefractionValue" type="Label" parent="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid" unique_id=53852142]
-custom_minimum_size = Vector2(40, 0)
+[node name="Value" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Refraction" unique_id=685737938]
+custom_minimum_size = Vector2(28, 0)
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "1.0"
+text = "1.5"
 horizontal_alignment = 2
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
 
-[node name="Frosted" type="Button" parent="." unique_id=1182523713]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -398.0
-offset_top = 340.0
-offset_right = -178.0
-offset_bottom = 500.0
-grow_horizontal = 0
-script = ExtResource("3_drag")
-metadata/gdss_classes = PackedStringArray("FrostedButton")
-
-[node name="Center" type="CenterContainer" parent="Frosted" unique_id=1143382321]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-metadata/_edit_lock_ = true
-
-[node name="Content" type="VBoxContainer" parent="Frosted/Center" unique_id=453252575]
+[node name="Swatches" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column" unique_id=524334292]
 layout_mode = 2
-mouse_filter = 2
+theme_override_constants/separation = 16
 
-[node name="Title" type="Label" parent="Frosted/Center/Content" unique_id=663882317]
+[node name="Hex" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches" unique_id=975122158]
 layout_mode = 2
-text = "blur()"
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Swatch" type="Panel" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Hex" unique_id=1731820440]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+metadata/gdss_classes = PackedStringArray("Swatch", "HexSwatch")
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Hex" unique_id=1530596307]
+layout_mode = 2
+text = "clip_path"
 horizontal_alignment = 1
-metadata/gdss_classes = PackedStringArray("GlassLabel")
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="Caption" type="Label" parent="Frosted/Center/Content" unique_id=286760969]
+[node name="Linear" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches" unique_id=1734510173]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 12
-text = "frosted backdrop"
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Swatch" type="Panel" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Linear" unique_id=1570148398]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+metadata/gdss_classes = PackedStringArray("Swatch", "LinearSwatch")
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Linear" unique_id=507548544]
+layout_mode = 2
+text = "linear_gradient()"
 horizontal_alignment = 1
-metadata/gdss_classes = PackedStringArray("Caption")
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="Liquid" type="Button" parent="." unique_id=821835418]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -296.0
-offset_top = 485.0
-offset_right = -106.0
-offset_bottom = 675.0
-grow_horizontal = 0
-script = ExtResource("3_drag")
-metadata/gdss_classes = PackedStringArray("LiquidButton")
-
-[node name="Center" type="CenterContainer" parent="Liquid" unique_id=1952643966]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-mouse_filter = 2
-metadata/_edit_lock_ = true
-
-[node name="Content" type="VBoxContainer" parent="Liquid/Center" unique_id=1554312666]
+[node name="Radial" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches" unique_id=1075309806]
 layout_mode = 2
-mouse_filter = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
 
-[node name="Title" type="Label" parent="Liquid/Center/Content" unique_id=826355666]
+[node name="Swatch" type="Panel" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Radial" unique_id=1005342767]
+custom_minimum_size = Vector2(52, 52)
 layout_mode = 2
-text = "liquid_blur()"
+size_flags_horizontal = 4
+metadata/gdss_classes = PackedStringArray("Swatch", "RadialSwatch")
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Radial" unique_id=1860049313]
+layout_mode = 2
+text = "radial_gradient()"
 horizontal_alignment = 1
-metadata/gdss_classes = PackedStringArray("GlassLabel")
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="Caption" type="Label" parent="Liquid/Center/Content" unique_id=2036204519]
+[node name="Shadow" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches" unique_id=329379476]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 12
-text = "refracting glass"
+size_flags_horizontal = 3
+theme_override_constants/separation = 12
+
+[node name="Swatch" type="Panel" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Shadow" unique_id=2024567779]
+custom_minimum_size = Vector2(52, 52)
+layout_mode = 2
+size_flags_horizontal = 4
+metadata/gdss_classes = PackedStringArray("Swatch", "ShadowSwatch")
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Left/Effects/Margin/Column/Swatches/Shadow" unique_id=1235044712]
+layout_mode = 2
+text = "shadow"
 horizontal_alignment = 1
-metadata/gdss_classes = PackedStringArray("Caption")
+metadata/gdss_classes = PackedStringArray("CodeCaption")
 
-[node name="AnimCard" type="PanelContainer" parent="." unique_id=989708629]
-visible = false
-layout_mode = 1
-anchors_preset = 8
-anchor_left = 0.5
-anchor_top = 0.5
-anchor_right = 0.5
-anchor_bottom = 0.5
-offset_left = -190.0
-offset_top = -72.0
-offset_right = 190.0
-offset_bottom = 72.0
-grow_horizontal = 2
-grow_vertical = 2
-metadata/gdss_classes = PackedStringArray("AnimCard")
+[node name="Right" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns" unique_id=1765802898]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 20
 
-[node name="Margin" type="MarginContainer" parent="AnimCard" unique_id=477168532]
+[node name="Inputs" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Right" unique_id=1302618337]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("CardPanel")
+
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs" unique_id=19176886]
 layout_mode = 2
 theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
+theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_bottom = 22
 
-[node name="Content" type="VBoxContainer" parent="AnimCard/Margin" unique_id=1702741156]
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin" unique_id=746332169]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=1068503434]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Head" unique_id=1109834650]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Head/Titles" unique_id=1927686556]
+layout_mode = 2
+text = "Inputs"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Toggle" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=240629104]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Toggle" unique_id=1307044762]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = "checked: $SWITCH_ON"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="Toggle" type="CheckButton" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Toggle" unique_id=478099835]
+layout_mode = 2
+size_flags_horizontal = 3
+button_pressed = true
+text = "Toggle"
+
+[node name="WarningToggle" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=14364210]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/WarningToggle" unique_id=695315639]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = "@while_true toggled()"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="WarningToggle" type="CheckButton" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/WarningToggle" unique_id=669856507]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Warning toggle"
+metadata/gdss_classes = PackedStringArray("WarnToggle")
+
+[node name="Slider" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=1954773335]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Slider" unique_id=46431681]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = "HSlider + sfx"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="Slider" type="HSlider" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Slider" unique_id=2047105095]
+custom_minimum_size = Vector2(0, 20)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 10.0
+value = 6.0
+tick_count = 11
+ticks_on_borders = true
+metadata/gdss_classes = PackedStringArray("Detent")
+
+[node name="Value" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Slider" unique_id=692955394]
+custom_minimum_size = Vector2(28, 0)
+layout_mode = 2
+text = "6"
+horizontal_alignment = 2
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+
+[node name="Progress" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=258524810]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Progress" unique_id=1629862996]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = ":fill gradient"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="Progress" type="ProgressBar" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Progress" unique_id=544171331]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 10.0
+value = 6.0
+show_percentage = false
+
+[node name="Text" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column" unique_id=1515132433]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Caption" type="Label" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Text" unique_id=216956876]
+custom_minimum_size = Vector2(196, 0)
+layout_mode = 2
+text = "LineEdit :focus"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="Field" type="LineEdit" parent="Scroll/Gutter/Body/Columns/Right/Inputs/Margin/Column/Text" unique_id=285775743]
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Type here"
+
+[node name="States" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Right" unique_id=1807714432]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("CardPanel")
+
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Columns/Right/States" unique_id=1214170824]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
+
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin" unique_id=410876186]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column" unique_id=1463887214]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/Head" unique_id=1336972242]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/Head/Titles" unique_id=1942895022]
+layout_mode = 2
+text = "States and events"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="StateTabs" type="TabBar" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column" unique_id=1666679778]
+layout_mode = 2
+focus_mode = 0
+current_tab = 0
+clip_tabs = false
+tab_count = 3
+tab_0/title = "::one"
+tab_1/title = "::two"
+tab_2/title = "::three"
+
+[node name="StateSwatch" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column" unique_id=950200639]
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("StateSwatch")
+metadata/gdss_state = "one"
+
+[node name="Text" type="Label" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/StateSwatch" unique_id=175612617]
+layout_mode = 2
+text = "GDSS.set_state(swatch, \"one\")"
+horizontal_alignment = 1
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("CodeLabel")
+
+[node name="HoverCard" type="PanelContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column" unique_id=1311798701]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("HoverCard")
+
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/HoverCard" unique_id=147325129]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 14
+
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/HoverCard/Margin" unique_id=923830640]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/HoverCard/Margin/Column" unique_id=1367713639]
+layout_mode = 2
+text = "Hover me"
+
+[node name="Code" type="Label" parent="Scroll/Gutter/Body/Columns/Right/States/Margin/Column/HoverCard/Margin/Column" unique_id=1417089177]
+layout_mode = 2
+text = "@delay(300ms) @until_signal(\"mouse_exited\")
+mouse_entered() { border_color: $accent }"
+metadata/gdss_classes = PackedStringArray("CodeCaption")
+
+[node name="Benchmark" type="PanelContainer" parent="Scroll/Gutter/Body" unique_id=1107855378]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("CardPanel")
+
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/Benchmark" unique_id=101837839]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
+
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin" unique_id=1671295463]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column" unique_id=133806948]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Head" unique_id=374882206]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Head/Titles" unique_id=538665348]
+layout_mode = 2
+text = "Benchmarks"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Subtitle" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Head/Titles" unique_id=1853810196]
+layout_mode = 2
+text = "Profiled using these operations on 1,000 buttons"
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+
+[node name="Replay" type="Button" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Head" unique_id=1449211164]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Replay"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+
+[node name="RunBenchmark" type="Button" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Head" unique_id=1336267000]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Run full benchmark"
+
+[node name="Metrics" type="TabBar" parent="Scroll/Gutter/Body/Benchmark/Margin/Column" unique_id=1444601302]
+layout_mode = 2
+focus_mode = 0
+current_tab = 0
+clip_tabs = false
+tab_count = 8
+tab_0/title = "Add"
+tab_1/title = "Disable"
+tab_2/title = "Global var"
+tab_3/title = "Node var"
+tab_4/title = "Scheme"
+tab_5/title = "Scheme tween"
+tab_6/title = "Free"
+tab_7/title = "Memory"
+
+[node name="MetricHead" type="HBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column" unique_id=1858740464]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Title" type="Label" parent="AnimCard/Margin/Content" unique_id=511571361]
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/MetricHead" unique_id=1383704262]
 layout_mode = 2
-theme_override_font_sizes/font_size = 14
-text = "on_show() / on_hide()"
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
 
-[node name="Body" type="Label" parent="AnimCard/Margin/Content" unique_id=516986644]
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/MetricHead/Titles" unique_id=1366838026]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.5647059, 0.5921569, 0.6784314, 1)
-theme_override_font_sizes/font_size = 13
-text = "Pops in with a springy ease and fades out via animatable opacity when shown or hidden."
-autowrap_mode = 2
+
+[node name="Chart" type="HBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column" unique_id=344564676]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Versions" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart" unique_id=1915947727]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="V0" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Versions" unique_id=1786762019]
+custom_minimum_size = Vector2(48, 28)
+layout_mode = 2
+text = "0.7.4"
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("Caption")
+
+[node name="V1" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Versions" unique_id=1731876903]
+custom_minimum_size = Vector2(48, 28)
+layout_mode = 2
+text = "0.8.1"
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("Caption")
+
+[node name="V2" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Versions" unique_id=1088926823]
+custom_minimum_size = Vector2(48, 28)
+layout_mode = 2
+text = "0.9.0"
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("Caption")
+
+[node name="V3" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Versions" unique_id=559753857]
+custom_minimum_size = Vector2(48, 28)
+layout_mode = 2
+text = "0.10.0"
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("Caption")
+
+[node name="PlotColumn" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart" unique_id=207194634]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="Plot" type="Control" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn" unique_id=1827393854]
+custom_minimum_size = Vector2(0, 112)
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Track0" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot" unique_id=1910002546]
+layout_mode = 0
+anchor_right = 1.0
+offset_top = 7.0
+offset_bottom = 21.0
+metadata/gdss_classes = PackedStringArray("BenchTrack")
+
+[node name="Bar" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track0" unique_id=444218475]
+layout_mode = 0
+anchor_bottom = 1.0
+metadata/gdss_classes = PackedStringArray("BenchOlder")
+
+[node name="Track1" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot" unique_id=1388594736]
+layout_mode = 0
+anchor_right = 1.0
+offset_top = 35.0
+offset_bottom = 49.0
+metadata/gdss_classes = PackedStringArray("BenchTrack")
+
+[node name="Bar" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track1" unique_id=35802299]
+layout_mode = 0
+anchor_bottom = 1.0
+metadata/gdss_classes = PackedStringArray("BenchOld")
+
+[node name="Track2" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot" unique_id=1639990159]
+layout_mode = 0
+anchor_right = 1.0
+offset_top = 63.0
+offset_bottom = 77.0
+metadata/gdss_classes = PackedStringArray("BenchTrack")
+
+[node name="Bar" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track2" unique_id=1411953054]
+layout_mode = 0
+anchor_bottom = 1.0
+metadata/gdss_classes = PackedStringArray("BenchPrevious")
+
+[node name="Track3" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot" unique_id=146991954]
+layout_mode = 0
+anchor_right = 1.0
+offset_top = 91.0
+offset_bottom = 105.0
+metadata/gdss_classes = PackedStringArray("BenchTrack")
+
+[node name="Bar" type="Panel" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/PlotColumn/Plot/Track3" unique_id=581178692]
+layout_mode = 0
+anchor_bottom = 1.0
+metadata/gdss_classes = PackedStringArray("BenchCurrent")
+
+[node name="Values" type="VBoxContainer" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart" unique_id=1178604130]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="V0" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values" unique_id=265947125]
+custom_minimum_size = Vector2(80, 28)
+layout_mode = 2
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("BenchValue")
+
+[node name="V1" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values" unique_id=851037144]
+custom_minimum_size = Vector2(80, 28)
+layout_mode = 2
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("BenchValue")
+
+[node name="V2" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values" unique_id=1403171951]
+custom_minimum_size = Vector2(80, 28)
+layout_mode = 2
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("BenchValue")
+
+[node name="V3" type="Label" parent="Scroll/Gutter/Body/Benchmark/Margin/Column/Chart/Values" unique_id=1045139079]
+custom_minimum_size = Vector2(80, 28)
+layout_mode = 2
+horizontal_alignment = 2
+vertical_alignment = 1
+metadata/gdss_classes = PackedStringArray("BenchValueCurrent")
+
+[node name="List" type="PanelContainer" parent="Scroll/Gutter/Body" unique_id=812271299]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("CardPanel")
+
+[node name="Margin" type="MarginContainer" parent="Scroll/Gutter/Body/List" unique_id=1364114833]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 22
+
+[node name="Column" type="VBoxContainer" parent="Scroll/Gutter/Body/List/Margin" unique_id=768126600]
+layout_mode = 2
+theme_override_constants/separation = 18
+
+[node name="Head" type="HBoxContainer" parent="Scroll/Gutter/Body/List/Margin/Column" unique_id=910226213]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titles" type="VBoxContainer" parent="Scroll/Gutter/Body/List/Margin/Column/Head" unique_id=1243092247]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Scroll/Gutter/Body/List/Margin/Column/Head/Titles" unique_id=288219609]
+layout_mode = 2
+text = "List"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Search" type="LineEdit" parent="Scroll/Gutter/Body/List/Margin/Column/Head" unique_id=2006059094]
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_vertical = 4
+placeholder_text = "Filter the list"
+clear_button_enabled = true
+script = ExtResource("4_s1s6j")
+metadata/gdss_classes = PackedStringArray("SearchField")
+
+[node name="AddItem" type="Button" parent="Scroll/Gutter/Body/List/Margin/Column/Head" unique_id=1167271202]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Add item"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+
+[node name="DismissAll" type="Button" parent="Scroll/Gutter/Body/List/Margin/Column/Head" unique_id=1538310]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Dismiss all"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+metadata/gdss_overrides = "border_color: $bad\nfont_color: $bad\n:hover {\n\tbg_color: alpha($bad, 0.14)\n}"
+
+[node name="Rows" type="VBoxContainer" parent="Scroll/Gutter/Body/List/Margin/Column" unique_id=777262931]
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="Item1" parent="Scroll/Gutter/Body/List/Margin/Column/Rows" unique_id=889455930 instance=ExtResource("3_onu7k")]
+layout_mode = 2
+kind = "error"
+title = "Item 1"
+detail = "Error example"
+
+[node name="Item2" parent="Scroll/Gutter/Body/List/Margin/Column/Rows" unique_id=1677205064 instance=ExtResource("3_onu7k")]
+layout_mode = 2
+kind = "warning"
+title = "Item 2"
+detail = "Warning example"
+
+[node name="Item3" parent="Scroll/Gutter/Body/List/Margin/Column/Rows" unique_id=367641249 instance=ExtResource("3_onu7k")]
+layout_mode = 2
+title = "Item 3"
+detail = "Info example"
+
+[node name="Header" type="PanelContainer" parent="." unique_id=1110126404]
+layout_mode = 0
+anchor_right = 1.0
+offset_bottom = 88.0
+metadata/gdss_classes = PackedStringArray("GlassHeader")
+
+[node name="Margin" type="MarginContainer" parent="Header" unique_id=1561710918]
+layout_mode = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 0
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 0
+
+[node name="Row" type="HBoxContainer" parent="Header/Margin" unique_id=1519809643]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Titles" type="VBoxContainer" parent="Header/Margin/Row" unique_id=119171978]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Header/Margin/Row/Titles" unique_id=810943955]
+layout_mode = 2
+text = "GDSS"
+metadata/gdss_classes = PackedStringArray("Heading")
+
+[node name="Subtitle" type="Label" parent="Header/Margin/Row/Titles" unique_id=876497600]
+layout_mode = 2
+text = "Everything on this page is styled by theme.tgdss. This bar is liquid_blur() over the page."
+autowrap_mode = 3
 metadata/gdss_classes = PackedStringArray("SubtitleLabel")
 
-[connection signal="pressed" from="App/Margin/Content/Header/Toolbar/SchemeButton" to="." method="_on_switch_pressed"]
-[connection signal="pressed" from="App/Margin/Content/Header/Toolbar/RandomizeButton" to="." method="_on_randomize_pressed"]
-[connection signal="pressed" from="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content/ButtonRow/GlassMenuButton" to="." method="_on_menu_pressed"]
-[connection signal="pressed" from="App/Margin/Content/Scroll/Body/GlassColumn/PopupCard/Margin/Content/ButtonRow/ToggleCardButton" to="." method="_on_toggle_card_pressed"]
-[connection signal="value_changed" from="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/StrengthSlider" to="." method="_on_strength_slider_value_changed"]
-[connection signal="value_changed" from="App/Margin/Content/Scroll/Body/GlassColumn/ControlCard/Margin/Content/SliderGrid/RefractionSlider" to="." method="_on_refraction_slider_value_changed"]
+[node name="SchemeButton" type="Button" parent="Header/Margin/Row" unique_id=426779793]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Switch to light"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+
+[node name="RandomizeButton" type="Button" parent="Header/Margin/Row" unique_id=189098218]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Randomize accent"
+metadata/gdss_classes = PackedStringArray("LiftButton")
+
+[node name="Toast" type="PanelContainer" parent="." unique_id=286871310]
+visible = false
+layout_mode = 0
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -320.0
+offset_top = -76.0
+offset_right = -32.0
+offset_bottom = -28.0
+grow_horizontal = 0
+grow_vertical = 0
+metadata/gdss_classes = PackedStringArray("Toast")
+
+[node name="Margin" type="MarginContainer" parent="Toast" unique_id=1465608364]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 12
+
+[node name="Text" type="Label" parent="Toast/Margin" unique_id=1221314837]
+layout_mode = 2
+
+[node name="Modal" type="Panel" parent="." unique_id=727883958]
+visible = false
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+metadata/gdss_classes = PackedStringArray("Modal")
+
+[node name="Center" type="CenterContainer" parent="Modal" unique_id=804346180]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Dialog" type="PanelContainer" parent="Modal/Center" unique_id=858342128]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("GlassDialog")
+
+[node name="Margin" type="MarginContainer" parent="Modal/Center/Dialog" unique_id=1670373498]
+layout_mode = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="Column" type="VBoxContainer" parent="Modal/Center/Dialog/Margin" unique_id=471057232]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Modal/Center/Dialog/Margin/Column" unique_id=2002986433]
+layout_mode = 2
+text = "Run the full benchmark?"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Text" type="Label" parent="Modal/Center/Dialog/Margin/Column" unique_id=1710043939]
+layout_mode = 2
+text = "It opens a separate scene and takes about half a minute."
+autowrap_mode = 3
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+
+[node name="Actions" type="HBoxContainer" parent="Modal/Center/Dialog/Margin/Column" unique_id=1545362910]
+layout_mode = 2
+theme_override_constants/separation = 10
+alignment = 2
+
+[node name="Cancel" type="Button" parent="Modal/Center/Dialog/Margin/Column/Actions" unique_id=1787476270]
+layout_mode = 2
+text = "Cancel"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+
+[node name="Run" type="Button" parent="Modal/Center/Dialog/Margin/Column/Actions" unique_id=1607552242]
+layout_mode = 2
+text = "Run benchmark"

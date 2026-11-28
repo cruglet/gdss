@@ -1,9 +1,9 @@
 # @chunk meta
 @meta {
 	name: "GDSS Demo"
-	description: "GDSS showcase: schemes, methods, gradients, glass, fonts, calc(), per-side keys, per-node overrides, and events."
+	description: "GDSS showcase: widgets, schemes, methods, gradients, clip paths, shadows, glass, calc(), custom states, combinators, event annotations, per-node overrides, and a version benchmark."
 	author: "Cruglet"
-	version: "0.9.0"
+	version: "0.10.0"
 	default_scheme: dark
 }
 
@@ -19,11 +19,16 @@
 @global var accent: "#3b82f6"
 @global var accent_dark: "#2563eb"
 
+@global var good: "#22c55e"
+@global var warn: "#f59e0b"
+@global var bad: "#ef4444"
+@global var shade: "#00000099"
+
 @global var unit: 12
 var radius: 12
 
 @instance var glass_strength: 3.0
-@instance var glass_refraction: 1.0
+@instance var refraction: 1.5
 
 @scheme dark {}
 
@@ -34,12 +39,20 @@ var radius: 12
 	text: "#0f111a"
 	text_dim: "#4c5470"
 	border: "#00000038"
+	shade: "#0f111a30"
 }
 
 @scheme light2 extends light {}
 
+@resources {
+	TICK: sound("res://demo/sfx/tick.wav")
+	SWITCH_ON: texture("res://demo/textures/switch_on.png")
+	SWITCH_OFF: texture("res://demo/textures/switch_off.png")
+	MONO: font("res://demo/fonts/mono.tres")
+}
+
 # @chunk Buttons
-Button, MenuButton {
+Button, MenuButton, OptionButton {
 	bg_color: $accent
 	border_color: rgba(0.0, 0.0, 0.0, 0.0)
 	border: 0 0 0 0
@@ -63,6 +76,21 @@ Button, MenuButton {
 		expand: 0 0 0 0
 	}
 	
+	:disabled {
+		bg_color: alpha($text, 0.08)
+		border_color: rgba(0.0, 0.0, 0.0, 0.0)
+		font_color: alpha($text_dim, 0.7)
+		cursor: ARROW
+	}
+	
+	FlashButton {
+		@hold(600ms)
+		pressed() {
+			bg_color: $good
+			font_color: contrast($good)
+		}
+	}
+	
 	GhostButton {
 		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
 		border_color: $accent
@@ -73,20 +101,17 @@ Button, MenuButton {
 			bg_color: alpha($accent, 0.14)
 			font_color: $text
 		}
-	}
-	
-	MenuItem {
-		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
-		corner_radius: 8 8 8 8
-		font_color: $text
-		padding: 12 12 7 7
 		
-		:hover {
-			bg_color: alpha($text, 0.1)
-		}
-		
-		:pressed {
-			bg_color: alpha($text, 0.16)
+		DismissButton {
+			font_size: 13
+			padding: 10 10 5 5
+			
+			@hold(600ms)
+			pressed() {
+				bg_color: $good
+				border_color: $good
+				font_color: contrast($good)
+			}
 		}
 	}
 	
@@ -99,63 +124,24 @@ Button, MenuButton {
 		}
 	}
 	
-	BounceButton {
-		transform_enabled: true
-		transform_scale: 1 1
-		
-		pressed() {
-			transform_scale: 0.88 0.88
-			transition_time: 0.18
-			transition_func: BACK
-			transition_type: EASE_OUT
-		}
-	}
+}
+
+CheckButton {
+	cursor: POINTING
+	font_color: $text
+	font_size: 14
+	bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+	padding: 0 0 6 6
+	checked: $SWITCH_ON
+	unchecked: $SWITCH_OFF
+	button_checked_color: $accent
+	button_unchecked_color: alpha($text_dim, 0.6)
 	
-	ModulateButton {
-		:hover {
-			modulate: "#ffd9a0"
-		}
-	}
-	
-	FrostedButton {
-		bg_color: blur($glass_strength, "#ffffff", 0.06)
-		border_color: alpha("#ffffff", 0.45)
-		border: 1 1 1 1
-		corner_radius: 28 28 28 28
-		cursor: MOVE
-		transition_time: 0.2
-		
-		:hover {
-			bg_color: blur($glass_strength, "#ffffff", 0.06)
-			expand: 12 12 12 12
-			corner_radius: 56 56 56 56
-		}
-		
-		:pressed {
-			bg_color: blur($glass_strength, "#ffffff", 0.06)
-			expand: 4 4 4 4
-			corner_radius: 16 16 16 16
-		}
-	}
-	
-	LiquidButton {
-		bg_color: liquid_blur($glass_strength, "#ffffff", 0.05, $glass_refraction, 0.4)
-		border_color: alpha("#ffffff", 0.55)
-		border: 1 1 1 1
-		corner_radius: 44 44 44 44
-		cursor: MOVE
-		transition_time: 0.2
-		
-		:hover {
-			bg_color: liquid_blur($glass_strength, "#ffffff", 0.05, $glass_refraction, 0.4)
-			expand: 14 14 14 14
-			corner_radius: 90 90 90 90
-		}
-		
-		:pressed {
-			bg_color: liquid_blur($glass_strength, "#ffffff", 0.05, $glass_refraction, 0.4)
-			expand: 6 6 6 6
-			corner_radius: 24 24 24 24
+	WarnToggle {
+		@while_true toggled() {
+			font_color: $warn
+			button_checked_color: $warn
+			transition_time: 0.2
 		}
 	}
 }
@@ -167,124 +153,232 @@ Panel, PanelContainer {
 	corner_radius: 0 0 0 0
 	
 	CardPanel {
-		bg_color: $surface_2
+		bg_color: $surface
+		border_color: alpha($text, 0.07)
+		border: 1 1 1 1
+		corner_radius: 16 16 16 16
+		
+	}
+	
+	HoverCard {
+		bg_color: alpha($text, 0.04)
 		border_color: $border
+		border: 1 1 1 1
+		corner_radius: 10 10 10 10
+		transition_time: 0.25
+		
+		@delay(300ms) @until_signal("mouse_exited")
+		mouse_entered() {
+			bg_color: alpha($accent, 0.14)
+			border_color: $accent
+		}
+	}
+	
+	StateSwatch {
+		bg_color: alpha($text, 0.06)
+		border_color: $border
+		border: 1 1 1 1
+		corner_radius: 10 10 10 10
+		transition_time: 0.35
+		transition_func: QUINT
+		transition_type: EASE_OUT
+		
+		::one {
+			bg_color: alpha($accent, 0.2)
+			border_color: $accent
+		}
+		
+		::two {
+			bg_color: alpha($good, 0.2)
+			border_color: $good
+			corner_radius: 32 32 32 32
+		}
+		
+		::three {
+			bg_color: alpha($warn, 0.2)
+			border_color: $warn
+			corner_radius: 0 0 0 0
+			border: 4 4 1 1
+		}
+	}
+	
+	Backdrop {
+		bg_color: $bg
+		bg_texture: texture("res://demo/textures/glass_backdrop.png")
+		bg_texture_scale: 0.5 0.5
+		corner_radius: 10 10 10 10
+	}
+	
+	BlurPane {
+		bg_color: blur($glass_strength, "#ffffff", 0.06)
+		border_color: alpha("#ffffff", 0.3)
 		border: 1 1 1 1
 		corner_radius: 14 14 14 14
 	}
 	
-	ControlBar {
-		bg_color: alpha($surface, 0.85)
-		border_color: alpha($text, 0.12)
+	RefractionPane {
+		bg_color: liquid_blur($glass_strength, "#ffffff", 0.06, $refraction, 0.4)
+		border_color: alpha("#ffffff", 0.45)
 		border: 1 1 1 1
-		corner_radius: 16 16 16 16
+		corner_radius: 14 14 14 14
 	}
 	
-	PerSideCard {
-		bg_color: $surface_2
-		border_color: $accent
-		border_bottom: 3
-		corner_radius_top_left: 26
-		corner_radius_bottom_right: 26
+	GlassHeader {
+		bg_color: liquid_blur(10.0, $bg, 0.62, 0.2, 0.08)
+		border_color: alpha($text, 0.08)
+		border: 0 0 0 1
 	}
 	
-	GradientCard {
-		bg_color: linear_blur_gradient()
-		corner_radius: 12 12 12 12
-	}
-	
-	LinearGradientCard {
-		bg_color: linear_gradient($accent, $accent_dark, 135)
-		corner_radius: 12 12 12 12
-	}
-	
-	RadialGradientCard {
-		bg_color: radial_gradient(lighten($accent, 0.25), $accent_dark)
-		corner_radius: 12 12 12 12
-	}
-	
-	TextureCard {
-		bg_color: texture("res://meta/gdss_banner.png")
-		corner_radius: 12 12 12 12
-	}
-	
-	SwatchMix {
-		bg_color: mix($accent, "#ffffff", 0.5)
-		corner_radius: 8 8 8 8
-	}
-	
-	SwatchSaturate {
-		bg_color: saturate($accent, 0.3)
-		corner_radius: 8 8 8 8
-	}
-	
-	SwatchDesaturate {
-		bg_color: desaturate($accent, 0.4)
-		corner_radius: 8 8 8 8
-	}
-	
-	SwatchInvert {
-		bg_color: invert($accent)
-		corner_radius: 8 8 8 8
-	}
-	
-	SwatchComplement {
-		bg_color: complement($accent)
-		corner_radius: 8 8 8 8
-	}
-	
-	SwatchHsvShift {
-		bg_color: hsv_shift($accent, 0.33)
-		corner_radius: 8 8 8 8
-	}
-	
-	AnimCard {
-		bg_color: liquid_blur(3.0, "#ffffff", 0.07, 1.2, 0.4)
-		border_color: alpha("#ffffff", 0.5)
+	GlassDialog {
+		bg_color: liquid_blur(3.0, $surface, 0.2, 1.2, 0.3)
+		border_color: alpha("#ffffff", 0.22)
 		border: 1 1 1 1
-		corner_radius: 22 22 22 22
+		corner_radius: 18 18 18 18
+		shadow: 24 24 24 24
+		shadow_offset: 0 12
+		shadow_color: $shade
 		transform_enabled: true
-		opacity: 1
 		
 		on_show() {
-			transform_scale: 0.6 0.6
-			opacity: 0
+			transform_scale: 0.85 0.85
 			transition_time: 0.3
 			transition_func: BACK
 			transition_type: EASE_OUT
 		}
 		
 		on_hide() {
-			transform_scale: 0.7 0.7
-			opacity: 0
-			transition_time: 0.16
-			transition_func: QUAD
+			transform_scale: 0.85 0.85
+			transition_time: 0.15
+			transition_func: BACK
 			transition_type: EASE_IN
 		}
 	}
 	
-	GlassMenu {
-		bg_color: liquid_blur(3.0, "#ffffff", 0.06, 1.3, 0.4)
-		border_color: alpha("#ffffff", 0.45)
-		border: 1 1 1 1
-		corner_radius: 16 16 16 16
-		transform_enabled: true
+	Modal {
+		bg_color: blur(3.0, "#000000", 0.4)
 		
 		on_show() {
-			transform_scale: 0.85 0.85
+			opacity: 0
 			transition_time: 0.2
-			transition_func: BACK
+		}
+		
+		on_hide() {
+			opacity: 0
+			transition_time: 0.15
+		}
+	}
+	
+	Swatch {
+		bg_color: $accent
+		corner_radius: 10 10 10 10
+		
+		HexSwatch {
+			bg_color: linear_gradient($accent, $accent_dark, 135)
+			clip_path: polygon(0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25)
+		}
+		
+		LinearSwatch {
+			bg_color: linear_gradient($accent, complement($accent), 0)
+		}
+		
+		RadialSwatch {
+			bg_color: radial_gradient(lighten($accent, 0.35), $accent_dark)
+			corner_radius: 999 999 999 999
+		}
+		
+		ShadowSwatch {
+			bg_color: $surface_2
+			border_color: alpha($text, 0.1)
+			border: 1 1 1 1
+			shadow: 14 14 14 14
+			shadow_offset: 0 8
+			shadow_color: $shade
+		}
+	}
+	
+	ListRow {
+		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+		border_color: $border
+		border_top: 1
+		transform_enabled: true
+		transform_visual_only: true
+		transition_time: 0.25
+		
+		on_show() {
+			opacity: 0
+			transform_position: 0 -8
+			transition_time: 0.3
+			transition_func: QUINT
 			transition_type: EASE_OUT
 		}
 		
 		on_hide() {
-			transform_scale: 0.9 0.9
-			transition_time: 0.12
+			opacity: 0
+			transform_position: 24 0
+			transition_time: 0.2
 			transition_func: QUAD
 			transition_type: EASE_IN
 		}
+		
+		@until_next flagged() {
+			bg_color: alpha($bad, 0.1)
+		}
+		
+		mouse_entered() {
+			bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+		}
+	}
+	
+	BenchTrack {
+		bg_color: alpha($text, 0.05)
+		corner_radius: 4 4 4 4
+	}
+	
+	BenchBar {
+		var tone: $text_dim
+		
+		bg_color: $tone
+		corner_radius: 4 4 4 4
+		
+		BenchOlder {
+			var tone: alpha($text_dim, 0.3)
+		}
+		
+		BenchOld {
+			var tone: alpha($text_dim, 0.55)
+		}
+		
+		BenchPrevious {
+			var tone: alpha($accent, 0.45)
+		}
+		
+		BenchCurrent {
+			bg_color: linear_gradient($accent_dark, lighten($accent, 0.15), 0)
+		}
+	}
+	
+	Toast {
+		bg_color: liquid_blur(6.0, $surface, 0.6, 1.0, 0.3)
+		border_color: $border
+		border: 1 1 1 1
+		corner_radius: 12 12 12 12
+		transform_enabled: true
+		
+		on_show() {
+			opacity: 0
+			transform_position: 0 12
+			transition_time: 0.25
+			transition_func: QUINT
+			transition_type: EASE_OUT
+		}
+		
+		on_hide() {
+			opacity: 0
+			transition_time: 0.15
+		}
 	}
 }
+
 # @chunk Labels
 Label {
 	font_color: $text
@@ -292,12 +386,12 @@ Label {
 	
 	Heading {
 		font_color: $text
-		font_size: 28
+		font_size: calc($unit * 2)
 	}
 	
-	GlassLabel {
+	SectionTitle {
 		font_color: $text
-		font_size: 18
+		font_size: 17
 	}
 	
 	SubtitleLabel {
@@ -310,46 +404,191 @@ Label {
 		font_size: 12
 	}
 	
-	CalcLabel {
-		font_color: $text
-		font_size: calc($unit * 2)
-	}
-	
-	MonoLabel {
-		font: font("res://_local/jetbrains_mono.ttf")
+	CodeCaption {
+		font: $MONO
 		font_color: $text_dim
+		font_size: 12
+	}
+	
+	CodeLabel {
+		font: $MONO
+		font_color: $text
 		font_size: 13
 	}
 	
-	%TooltipLabel {
-		font_color: $accent
-		font_size: 13
+	BenchValue {
+		font_color: $text_dim
+		font_size: 12
+		
+		BenchValueCurrent {
+			font_color: $text
+		}
 	}
-}
-
-# @chunk Popups
-PopupMenu {
-	bg_color: alpha($surface, 0.96)
-	border_color: alpha($text, 0.12)
-	border: 1 1 1 1
-	corner_radius: 14 14 14 14
-	font_color: $text
+	
+	Pill {
+		var tone: $text_dim
+		
+		font_color: $tone
+		font_size: 12
+		bg_color: alpha($tone, 0.15)
+		corner_radius: 999 999 999 999
+		padding: 8 8 2 2
+		
+		PillWarn {
+			var tone: $warn
+		}
+		
+		PillBad {
+			var tone: $bad
+		}
+	}
 }
 
 # @chunk Inputs
+LineEdit {
+	cursor: IBEAM
+	font_color: $text
+	font_placeholder_color: $text_dim
+	caret_color: $accent
+	bg_color: alpha($text, 0.04)
+	border_color: $border
+	border: 1 1 1 1
+	corner_radius: $radius $radius $radius $radius
+	padding: 12 12 8 8
+	transition_time: 0.15
+	
+	:focus {
+		border_color: $accent
+	}
+	
+	SearchField {
+		@repeat(2)
+		no_match() {
+			border_color: $bad
+			bg_color: alpha($bad, 0.12)
+		}
+	}
+}
+
+TabBar {
+	cursor: POINTING
+	font_selected_color: contrast($accent)
+	font_unselected_color: $text_dim
+	font_hovered_color: $text
+	
+	:tab_selected {
+		bg_color: $accent
+		corner_radius: 8 8 8 8
+		padding: 12 12 5 5
+	}
+	
+	:tab_hovered {
+		bg_color: alpha($text, 0.08)
+		corner_radius: 8 8 8 8
+		padding: 12 12 5 5
+	}
+	
+	:tab_unselected, :tab_focus, :tab_disabled {
+		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+		padding: 12 12 5 5
+	}
+}
+
 HSlider {
+	cursor: POINTING
+	
 	:slider {
-		bg_color: alpha($text, 0.2)
+		bg_color: alpha($text, 0.15)
 		corner_radius: 999 999 999 999
+		expand_top: 3
+		expand_bottom: 3
 	}
 	
 	:grabber_area {
 		bg_color: $accent
 		corner_radius: 999 999 999 999
+		expand_top: 3
+		expand_bottom: 3
 	}
 	
 	:grabber_area_highlight {
 		bg_color: $accent
 		corner_radius: 999 999 999 999
+		expand_top: 3
+		expand_bottom: 3
+	}
+	
+	Detent {
+		@cooldown(60ms) value_changed() {
+			sfx: $TICK
+		}
+	}
+}
+
+ProgressBar {
+	:background {
+		bg_color: alpha($text, 0.1)
+		corner_radius: 999 999 999 999
+	}
+	
+	:fill {
+		bg_color: linear_gradient($accent_dark, lighten($accent, 0.15), 0)
+		corner_radius: 999 999 999 999
+	}
+}
+
+PopupMenu {
+	font_color: $text
+	font_hover_color: $text
+	
+	:panel {
+		bg_color: $surface
+		border_color: $border
+		border: 1 1 1 1
+		corner_radius: 10 10 10 10
+		padding: 6 6 6 6
+	}
+	
+	:hover {
+		bg_color: alpha($accent, 0.2)
+		corner_radius: 6 6 6 6
+	}
+}
+
+VScrollBar {
+	:scroll {
+		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+		padding: 3 3 0 0
+	}
+	
+	:grabber {
+		bg_color: alpha($text, 0.14)
+		corner_radius: 999 999 999 999
+	}
+	
+	:grabber_highlight {
+		bg_color: alpha($text, 0.24)
+		corner_radius: 999 999 999 999
+	}
+	
+	:grabber_pressed {
+		bg_color: alpha($text, 0.32)
+		corner_radius: 999 999 999 999
+	}
+}
+
+ScrollContainer {
+	:panel {
+		bg_color: rgba(0.0, 0.0, 0.0, 0.0)
+	}
+}
+
+PopupPanel {
+	:panel {
+		bg_color: $surface
+		border_color: $border
+		border: 1 1 1 1
+		corner_radius: 8 8 8 8
+		padding: 10 10 6 6
 	}
 }

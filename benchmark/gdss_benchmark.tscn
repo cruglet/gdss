@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" uid="uid://ct10a1olwlg7c" path="res://benchmark/gdss_benchmark.gd" id="1"]
 
-[node name="GdssBenchmark" type="Control" unique_id=1254764672 node_paths=PackedStringArray("output")]
+[node name="GdssBenchmark" type="Control" unique_id=1254764672 node_paths=PackedStringArray("output", "back_button", "copy_button", "status_label", "info_label")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -10,9 +10,14 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1")
-output = NodePath("Margin/Output")
+output = NodePath("Margin/Column/Card/Margin/Output")
+back_button = NodePath("Margin/Column/Head/Back")
+copy_button = NodePath("Margin/Column/Head/Copy")
+status_label = NodePath("Margin/Column/Head/Status")
+info_label = NodePath("Margin/Column/Head/Titles/Info")
+metadata/gdss_mode = 1
 
-[node name="Bg" type="ColorRect" parent="." unique_id=627518573]
+[node name="Bg" type="Panel" parent="." unique_id=627518573]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -20,7 +25,6 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-color = Color(0.051, 0.051, 0.078, 1)
 
 [node name="Margin" type="MarginContainer" parent="." unique_id=1308486980]
 layout_mode = 1
@@ -30,13 +34,66 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
+theme_override_constants/margin_left = 32
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 32
+theme_override_constants/margin_bottom = 32
 
-[node name="Output" type="RichTextLabel" parent="Margin" unique_id=236331430]
+[node name="Column" type="VBoxContainer" parent="Margin" unique_id=1739204418]
 layout_mode = 2
-mouse_filter = 2
+theme_override_constants/separation = 20
+
+[node name="Head" type="HBoxContainer" parent="Margin/Column" unique_id=1946313570]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Titles" type="VBoxContainer" parent="Margin/Column/Head" unique_id=702159843]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Margin/Column/Head/Titles" unique_id=1580735142]
+layout_mode = 2
+text = "Full benchmark"
+metadata/gdss_classes = PackedStringArray("SectionTitle")
+
+[node name="Info" type="Label" parent="Margin/Column/Head/Titles" unique_id=1192845673]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+
+[node name="Status" type="Label" parent="Margin/Column/Head" unique_id=884213907]
+layout_mode = 2
+size_flags_vertical = 4
+metadata/gdss_classes = PackedStringArray("Pill")
+
+[node name="Copy" type="Button" parent="Margin/Column/Head" unique_id=1360672995]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Copy results"
+metadata/gdss_classes = PackedStringArray("GhostButton")
+
+[node name="Back" type="Button" parent="Margin/Column/Head" unique_id=1843090417]
+visible = false
+layout_mode = 2
+size_flags_vertical = 4
+text = "Back to demo"
+metadata/gdss_classes = PackedStringArray("LiftButton")
+
+[node name="Card" type="PanelContainer" parent="Margin/Column" unique_id=1406577294]
+layout_mode = 2
+size_flags_vertical = 3
+metadata/gdss_classes = PackedStringArray("CardPanel")
+
+[node name="Margin" type="MarginContainer" parent="Margin/Column/Card" unique_id=1012946311]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="Output" type="RichTextLabel" parent="Margin/Column/Card/Margin" unique_id=236331430]
+layout_mode = 2
 bbcode_enabled = true
 scroll_following = true
+context_menu_enabled = true
+selection_enabled = true

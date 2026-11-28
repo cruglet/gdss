@@ -1,0 +1,14 @@
+[remap]
+
+importer="gdss.tgdss"
+type="Resource"
+uid="uid://dgi0bkqud4815"
+path="res://.godot/imported/gdss_version_probe.tgdss-ca1fc9f5814a04c5e9d152026a8e8b59.res"
+
+[deps]
+
+source_file="res://benchmark/gdss_version_probe.tgdss"
+dest_files=["res://.godot/imported/gdss_version_probe.tgdss-ca1fc9f5814a04c5e9d152026a8e8b59.res"]
+
+[params]
+

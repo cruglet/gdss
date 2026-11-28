@@ -1,0 +1,109 @@
+{
+	"setup": "1,000 styled buttons, headless Godot 4.7, best of 5, median of 3 interleaved rounds. Regenerate with benchmark/gdss_version_probe.gd (and its .tgdss copied in as theme.tgdss) on each version's checkout, and benchmark/gdss_vanilla_probe.gd for the plain Godot Theme baseline.",
+	"metrics": [
+		{
+			"key": "add_ms",
+			"label": "Add to scene",
+			"unit": "ms",
+			"short": "Add"
+		},
+		{
+			"key": "state_ms",
+			"label": "Disable all",
+			"unit": "ms",
+			"short": "Disable"
+		},
+		{
+			"key": "global_var_ms",
+			"label": "Change a global",
+			"unit": "ms",
+			"short": "Global var"
+		},
+		{
+			"key": "instance_var_ms",
+			"label": "Change a node var",
+			"unit": "ms",
+			"short": "Node var"
+		},
+		{
+			"key": "scheme_ms",
+			"label": "Switch scheme",
+			"unit": "ms",
+			"short": "Scheme"
+		},
+		{
+			"key": "tween_frame_ms",
+			"label": "Scheme tween frame",
+			"unit": "ms",
+			"short": "Scheme tween"
+		},
+		{
+			"key": "teardown_ms",
+			"label": "Free all",
+			"unit": "ms",
+			"short": "Free"
+		},
+		{
+			"key": "memory_kib",
+			"label": "Memory per button",
+			"unit": "KiB",
+			"short": "Memory"
+		}
+	],
+	"versions": [
+		{
+			"version": "0.7.4",
+			"add_ms": 184.92,
+			"state_ms": 484.56,
+			"global_var_ms": 56.6,
+			"instance_var_ms": 58.07,
+			"scheme_ms": 57.38,
+			"tween_frame_ms": 57.2,
+			"teardown_ms": 12.08,
+			"memory_kib": 36.92
+		},
+		{
+			"version": "0.8.1",
+			"add_ms": 185.22,
+			"state_ms": 449.42,
+			"global_var_ms": 56.02,
+			"instance_var_ms": 57.73,
+			"scheme_ms": 57.07,
+			"tween_frame_ms": 56.82,
+			"teardown_ms": 12.13,
+			"memory_kib": 37.61
+		},
+		{
+			"version": "0.9.0",
+			"add_ms": 195.73,
+			"state_ms": 451.05,
+			"global_var_ms": 58.22,
+			"instance_var_ms": 60.07,
+			"scheme_ms": 59.4,
+			"tween_frame_ms": 59.81,
+			"teardown_ms": 12.32,
+			"memory_kib": 38.37
+		},
+		{
+			"version": "0.10.0",
+			"add_ms": 90.69,
+			"state_ms": 57.24,
+			"global_var_ms": 16.0,
+			"instance_var_ms": 27.55,
+			"scheme_ms": 39.39,
+			"tween_frame_ms": 48.61,
+			"teardown_ms": 8.82,
+			"memory_kib": 24.55
+		}
+	],
+	"vanilla": {
+		"add_ms": 62.87,
+		"state_ms": 8.86,
+		"global_var_ms": 26.49,
+		"instance_var_ms": 34.82,
+		"scheme_ms": 26.53,
+		"tween_frame_ms": 44.17,
+		"teardown_ms": 6.89,
+		"memory_kib": 17.8
+	}
+}

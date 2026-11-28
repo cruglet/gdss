@@ -1,0 +1,34 @@
+@global var accent: "#3b82f6"
+@global var text: "#ffffff"
+@instance var glow: 0.0
+
+@scheme dark {
+	accent: "#3b82f6"
+}
+
+@scheme light {
+	accent: "#2563eb"
+	text: "#0f111a"
+}
+
+Button {
+	bg_color: $accent
+	border_color: alpha($text, $glow)
+	border: 1 1 1 1
+	corner_radius: 12 12 12 12
+	font_color: $text
+	padding: 14 14 9 9
+	transition_time: 0.15
+	
+	:hover {
+		bg_color: lighten($accent, 0.08)
+	}
+	
+	:pressed {
+		bg_color: darken($accent, 0.1)
+	}
+	
+	:disabled {
+		bg_color: darken($accent, 0.3)
+	}
+}

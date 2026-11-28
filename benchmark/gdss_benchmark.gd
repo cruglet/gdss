@@ -11,11 +11,17 @@ const OVERRIDE_TEXT: String = "bg_color: \"#8844ff\"\ncorner_radius: 16 16 16 16
 const PER_SIDE_TEXT: String = "corner_radius_top_left: 24"
 
 @export var output: RichTextLabel
+@export var back_button: Button
+@export var copy_button: Button
+@export var status_label: Label
+@export var info_label: Label
 
 var _accent: Color = Color("#3b82f6")
 var _vanilla_theme: Theme
 var _buf: PackedStringArray = []
 var _auto_quit: bool = false
+var _accent_hex: String = ""
+var _dim_hex: String = ""
 
 
 func _ready() -> void:
@@ -32,7 +38,18 @@ func _ready() -> void:
 		output.add_theme_font_override("bold_font", mono)
 		output.add_theme_font_override("italics_font", mono)
 		output.add_theme_font_size_override("normal_font_size", 13)
-		output.add_theme_color_override("default_color", Color("#d7dae3"))
+		output.add_theme_font_size_override("bold_font_size", 13)
+		output.add_theme_color_override("default_color", GDSS.get_global_var("text", Color("#d7dae3")))
+	_accent_hex = (GDSS.get_global_var("accent", Color("#3b82f6")) as Color).to_html(false)
+	_dim_hex = (GDSS.get_global_var("text_dim", Color("#9097ad")) as Color).to_html(false)
+	info_label.text = _environment()
+	copy_button.disabled = true
+	copy_button.pressed.connect(_on_copy_pressed)
+	status_label.text = "Starting"
+	var return_scene: String = str(get_tree().root.get_meta(&"gdss_return_scene", ""))
+	back_button.visible = not return_scene.is_empty()
+	back_button.disabled = true
+	back_button.pressed.connect(_on_back_pressed.bind(return_scene))
 	_vanilla_theme = _build_vanilla_theme()
 	_inject_bench_classes()
 	await get_tree().process_frame
@@ -41,21 +58,31 @@ func _ready() -> void:
 
 
 func _run() -> void:
+	_specs()
 	_header()
 	for count: int in COUNTS:
 		await _suite(count)
 	await _stability_section()
 	await _render_section()
-	_emit("\n[i]* GDSS-exclusive benchmark (no vanilla Theme runtime equivalent).")
-	_emit("Lower ms / higher FPS is better. Timings show best-of-%d after a discarded" % TIMING_RUNS)
-	_emit("warmup run, with the mean and standard deviation across runs.[/i]")
+	_emit("\n[color=#%s]* GDSS-exclusive benchmark (no vanilla Theme runtime equivalent)." % _dim_hex)
+	_emit("Lower ms / higher FPS is better. Each timing is the best of %d runs after a discarded" % TIMING_RUNS)
+	_emit("warmup run, and sd is the standard deviation across those runs.[/color]")
+	status_label.text = "Done"
+	copy_button.disabled = false
+	back_button.disabled = false
 	if _auto_quit:
 		await _wait(4)
 		get_tree().quit()
 
 
+func _on_back_pressed(return_scene: String) -> void:
+	get_tree().root.remove_meta(&"gdss_return_scene")
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED)
+	get_tree().change_scene_to_file(return_scene)
+
+
 func _suite(n: int) -> void:
-	_emit("\n[b]====== %d nodes ======[/b]" % n)
+	_section("%d nodes" % n, "%d nodes" % n)
 	var inst: Dictionary = await _bench_instantiate(n)
 	_row("Instantiate (create nodes)", _cell(inst.get("gdss_inst"), n), _cell(inst.get("van_inst"), n), _ratio(inst.get("gdss_inst"), inst.get("van_inst")))
 	_row("Bind (enter tree)", _cell(inst.get("gdss_bind"), n), _cell(inst.get("van_bind"), n), _ratio(inst.get("gdss_bind"), inst.get("van_bind")))
@@ -92,7 +119,7 @@ func _suite(n: int) -> void:
 
 
 func _stability_section() -> void:
-	_emit("\n[b]====== Stability: %d bind/free cycles of %d styled nodes ======[/b]" % [LEAK_CYCLES, LEAK_NODES])
+	_section("Stability: %d bind/free cycles of %d styled nodes" % [LEAK_CYCLES, LEAK_NODES], "Stability")
 	await _wait(10)
 	var objects_before: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var orphans_before: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
@@ -353,7 +380,7 @@ func _bench_teardown(n: int) -> Dictionary:
 
 
 func _render_section() -> void:
-	_emit("\n[b]====== Rendering: %d panels over a textured backdrop (FPS, vsync off) ======[/b]" % RENDER_PANELS)
+	_section("Rendering: %d panels over a textured backdrop (FPS, vsync off)" % RENDER_PANELS, "Rendering")
 	var r: Dictionary = await _bench_rendering()
 	_emit("  Solid fill (GPU)         %.0f fps (%.3f ms)" % [r.get("solid"), 1000.0 / maxf(r.get("solid"), 0.0001)])
 	_emit("  linear_gradient() fill   %.0f fps (%.3f ms)   [%.0f%% of solid fps]" % [r.get("gradient"), 1000.0 / maxf(r.get("gradient"), 0.0001), r.get("gradient") / maxf(r.get("solid"), 0.0001) * 100.0])
@@ -660,17 +687,48 @@ func _warp_mouse_away() -> void:
 
 
 func _header() -> void:
-	var v: Dictionary = Engine.get_version_info()
-	_emit("[b]=======================================================[/b]")
-	_emit("[b]  GDSS Benchmark[/b]  |  Godot %s  |  %s  |  %s" % [v.get("string"), OS.get_name(), RenderingServer.get_video_adapter_name()])
-	_emit("[b]=======================================================[/b]")
-	_emit("[i]Same Button nodes styled by GDSS (theme.tgdss) vs a shared vanilla Theme")
-	_emit("with matching styleboxes. Timings: best-of-%d after a discarded warmup," % TIMING_RUNS)
-	_emit("with per-run standard deviation. FPS: averaged over %d frames, vsync off," % FRAME_SAMPLES)
-	_emit("mouse warped away before every visible section. Columns: GDSS | Vanilla | Delta.[/i]")
+	_emit("[color=#%s]%-30s %-33s %-33s %s[/color]" % [_dim_hex, "Metric", "GDSS", "Vanilla Theme", "Delta"])
+	_emit("[color=#%s]%s[/color]" % [_dim_hex, "-".repeat(110)])
+
+
+func _section(title: String, status: String) -> void:
+	status_label.text = status
+	_emit("\n[color=#%s][b]%s[/b][/color]" % [_accent_hex, title])
+
+
+func _environment() -> String:
+	return "Godot %s on %s %s" % [Engine.get_version_info().get("string"), OS.get_name(), OS.get_version()]
+
+
+func _specs() -> void:
+	_section("System", "Starting")
+	var screen: int = DisplayServer.window_get_current_screen()
+	var size: Vector2i = DisplayServer.screen_get_size(screen)
+	var rows: Array[PackedStringArray] = [
+		PackedStringArray(["Godot", "%s, %s build" % [Engine.get_version_info().get("string"), "debug" if OS.is_debug_build() else "release"]]),
+		PackedStringArray(["OS", "%s %s" % [OS.get_name(), OS.get_version()]]),
+		PackedStringArray(["CPU", "%s, %d threads" % [OS.get_processor_name(), OS.get_processor_count()]]),
+		PackedStringArray(["RAM", "%.0f GB" % (float(OS.get_memory_info().get("physical", 0)) / 1073741824.0)]),
+		PackedStringArray(["GPU", "%s (%s)" % [RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_vendor()]]),
+		PackedStringArray(["Graphics API", "%s %s" % [RenderingServer.get_current_rendering_driver_name(), RenderingServer.get_video_adapter_api_version()]]),
+		PackedStringArray(["Renderer", RenderingServer.get_current_rendering_method()]),
+		PackedStringArray(["Display", "%dx%d at %.0f Hz, scale %.2f" % [size.x, size.y, DisplayServer.screen_get_refresh_rate(screen), DisplayServer.screen_get_scale(screen)]]),
+		PackedStringArray(["Window", "%dx%d" % [get_window().size.x, get_window().size.y]]),
+	]
+	for row: PackedStringArray in rows:
+		_emit("  %-28s %s" % [row.get(0), row.get(1)])
 	_emit("")
-	_emit("%-30s %-30s %-30s %s" % ["Metric", "GDSS", "Vanilla Theme", "Delta"])
-	_emit("%s" % "-".repeat(104))
+
+
+func _results_text() -> String:
+	return "GDSS benchmark\n\n%s\n" % _strip_bbcode("\n".join(_buf)).strip_edges()
+
+
+func _on_copy_pressed() -> void:
+	DisplayServer.clipboard_set(_results_text())
+	copy_button.text = "Copied"
+	await get_tree().create_timer(1.5).timeout
+	copy_button.text = "Copy results"
 
 
 func _pct(gdss: float, vanilla: float) -> String:

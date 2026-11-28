@@ -1,0 +1,48 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://demo/list_row.gd" id="1_6xri5"]
+
+[node name="ListRow" type="PanelContainer" unique_id=889455930 node_paths=PackedStringArray("kind_label", "title_label", "detail_label", "dismiss_button")]
+script = ExtResource("1_6xri5")
+kind_label = NodePath("Margin/Row/Kind")
+title_label = NodePath("Margin/Row/Text/Title")
+detail_label = NodePath("Margin/Row/Text/Detail")
+dismiss_button = NodePath("Margin/Row/Dismiss")
+metadata/gdss_classes = PackedStringArray("ListRow")
+
+[node name="Margin" type="MarginContainer" parent="." unique_id=1990609930]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="Row" type="HBoxContainer" parent="Margin" unique_id=1827300028]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 14
+
+[node name="Kind" type="Label" parent="Margin/Row" unique_id=1448146616]
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+text = "Info"
+horizontal_alignment = 1
+metadata/gdss_classes = PackedStringArray("Pill")
+
+[node name="Text" type="VBoxContainer" parent="Margin/Row" unique_id=1838926444]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Margin/Row/Text" unique_id=395668781]
+layout_mode = 2
+
+[node name="Detail" type="Label" parent="Margin/Row/Text" unique_id=2042886248]
+layout_mode = 2
+metadata/gdss_classes = PackedStringArray("SubtitleLabel")
+
+[node name="Dismiss" type="Button" parent="Margin/Row" unique_id=777092468]
+layout_mode = 2
+size_flags_vertical = 4
+text = "Dismiss"
+metadata/gdss_classes = PackedStringArray("DismissButton")
