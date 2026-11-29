@@ -218,13 +218,20 @@ func _open_block(header: String, line: int) -> void:
 
 
 func _open_event_block(event_name: String, args_text: String, line: int) -> void:
-	var event_key: String = GdssValue.LEGACY_EVENTS.get(event_name, event_name) + "()"
+	var event_key: String = GdssValue.event_key(event_name, args_text)
+	var bare_key: String = GdssValue.event_key(event_name, "")
 	var enclosing: Frame = _frame()
 	if _brace_depth == 1:
-		_errors.append(["Event block '%s' needs an enclosing selector" % event_key, line])
-	_frames.append(Frame.new(event_key, enclosing.type, true))
-	if not args_text.is_empty():
-		_errors.append(["Event blocks take no arguments. Use annotations instead, like @hold(0.3s) %s() { }" % event_name, line])
+		_errors.append(["Event block '%s' needs an enclosing selector" % bare_key, line])
+	_frames.append(Frame.new(event_key if not event_key.is_empty() else bare_key, enclosing.type, true))
+	if not args_text.is_empty() and (bare_key == "on_show()" or bare_key == "on_hide()"):
+		_errors.append(["'%s' takes no arguments" % bare_key, line])
+	elif event_key.is_empty() and args_text.get_slice(",", 0).strip_edges() in ["HOLD", "UNTIL_NEXT", "UNTIL_SIGNAL"]:
+		_errors.append(["Hold modes are annotations now, like @hold(0.3s) %s() { }" % event_name, line])
+	elif event_key.is_empty():
+		_errors.append(["Event arguments must be true, false, numbers or strings, like %s(true) { }" % event_name, line])
+	if event_key.is_empty():
+		event_key = bare_key
 	var annotations: Dictionary = _annotations
 	_annotations = {}
 	if annotations.is_empty():

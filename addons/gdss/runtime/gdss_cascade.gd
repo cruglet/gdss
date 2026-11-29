@@ -80,7 +80,7 @@ static func propagate_all(entry: Dictionary, overlay: Dictionary) -> void:
 	if not all_overrides is Dictionary:
 		return
 	for state_key: String in entry:
-		if state_key == "all" or state_key == GdssValue.CLASSES_KEY or state_key == GdssValue.VARIATIONS_KEY or state_key == GdssValue.DESCENDANTS_KEY or state_key == GdssValue.VARS_KEY or state_key.ends_with("()"):
+		if state_key == "all" or state_key == GdssValue.CLASSES_KEY or state_key == GdssValue.VARIATIONS_KEY or state_key == GdssValue.DESCENDANTS_KEY or state_key == GdssValue.VARS_KEY or state_key.ends_with(")"):
 			continue
 		if overlay.has(state_key):
 			continue

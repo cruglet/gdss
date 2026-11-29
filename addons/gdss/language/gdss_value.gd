@@ -85,6 +85,69 @@ static func strip_annotations(line: String) -> String:
 	return line.substr(found.get_end()) if found != null else line
 
 
+static func event_key(event_name: String, args_text: String) -> String:
+	var name: String = LEGACY_EVENTS.get(event_name, event_name)
+	if args_text.strip_edges().is_empty():
+		return name + "()"
+	var args: Variant = str_to_var("[" + args_text + "]")
+	if not args is Array or (args as Array).is_empty():
+		return ""
+	var parts: PackedStringArray = []
+	for arg: Variant in args as Array:
+		if not (arg is bool or arg is int or arg is float or arg is String):
+			return ""
+		parts.append(var_to_str(arg))
+	return name + "(" + ", ".join(parts) + ")"
+
+
+static func event_signal(key: String) -> String:
+	if not key.ends_with(")"):
+		return ""
+	var open: int = key.find("(")
+	return key.substr(0, open) if open > 0 else ""
+
+
+static func event_patterns(key: String) -> Array:
+	var open: int = key.find("(")
+	if key.length() - open <= 2:
+		return []
+	var args: Variant = str_to_var("[" + key.substr(open + 1, key.length() - open - 2) + "]")
+	return args if args is Array else []
+
+
+static func args_match(patterns: Array, args: Array) -> bool:
+	if patterns.size() > args.size():
+		return false
+	for i: int in patterns.size():
+		var expected: Variant = patterns.get(i)
+		var actual: Variant = args.get(i)
+		if (expected is int or expected is float) and (actual is int or actual is float):
+			if not is_equal_approx(float(expected), float(actual)):
+				return false
+		elif expected is String and (actual is String or actual is StringName):
+			if String(actual) != expected:
+				return false
+		elif typeof(expected) != typeof(actual) or expected != actual:
+			return false
+	return true
+
+
+static func layer_event_args(entry: Dictionary) -> void:
+	for key: Variant in entry.keys():
+		if not key is String or (key as String).ends_with("()"):
+			continue
+		var sig: String = event_signal(key)
+		var specific: Variant = entry.get(key)
+		var bare: Variant = entry.get(sig + "()") if not sig.is_empty() else null
+		if not (bare is Dictionary and specific is Dictionary):
+			continue
+		var layered: Dictionary = (bare as Dictionary).duplicate()
+		layered.erase(EVENT_OPTIONS_KEY)
+		layered.merge(specific as Dictionary, true)
+		if layered != specific:
+			entry.set(key, layered)
+
+
 static func event_options(entry: Dictionary, event_key: String) -> Dictionary:
 	var state_dict: Variant = entry.get(event_key)
 	if state_dict is Dictionary:

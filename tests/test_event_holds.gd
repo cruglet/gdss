@@ -147,7 +147,7 @@ func _check_errors(t: TC) -> void:
 	t.check(t.has_error_containing(errors, "@repeat can't be combined"), "@repeat with a hold is an error")
 	t.check(t.has_error_containing(errors, "@delay is used twice"), "a repeated annotation is an error")
 	t.check(t.has_error_containing(errors, "@cooldown only works right before an event block"), "an annotation before a property is an error")
-	t.check(t.has_error_containing(errors, "Event blocks take no arguments"), "the old hold syntax is an error")
+	t.check(t.has_error_containing(errors, "Hold modes are annotations now"), "the old hold syntax is an error")
 	t.check(t.has_error_containing(errors, "expects a time like 0.2s or 200ms, got '2x'"), "a bad transition_time is an error")
 
 

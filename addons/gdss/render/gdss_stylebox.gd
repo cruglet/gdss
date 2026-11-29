@@ -5,10 +5,15 @@ extends GdssGpuRenderer
 enum ArgKind { LITERAL, VALUE, GLOBAL, INSTANCE, LOCAL, DOLLAR }
 
 const _NO_INPUTS: Array = []
+const EXIT_KEY: String = "on_hide()"
 
 static var _no_props: Array[GdssProp] = _read_only_props()
 static var _interned: Dictionary = {}
 static var _arg_plans: Dictionary = {}
+static var _container_exits: Dictionary[int, int] = {}
+static var _exit_serial: int = 0
+static var _patterns: Dictionary = {}
+static var _warned_patterns: Dictionary = {}
 
 
 static func _read_only_props() -> Array[GdssProp]:
@@ -664,7 +669,7 @@ func _transition_plan(from_state: String, to_state: String, timing_state: String
 	return plan
 
 
-func _start_transition(from_state: String, to_state: String, timing_state: String = "", on_finished: Callable = Callable()) -> void:
+func _start_transition(from_state: String, to_state: String, timing_state: String = "", on_finished: Callable = Callable()) -> float:
 	var ts: String = timing_state if not timing_state.is_empty() else to_state
 	var resolved_from: String = from_state if not from_state.is_empty() else _default_state()
 	var plan: Array = _transition_plan(resolved_from, to_state, ts)
@@ -673,7 +678,7 @@ func _start_transition(from_state: String, to_state: String, timing_state: Strin
 		_kill_tween()
 		if on_finished.is_valid():
 			on_finished.call()
-		return
+		return 0.0
 	
 	var tweener_count: int = 0
 	var needs_apply: bool = false
@@ -708,7 +713,7 @@ func _start_transition(from_state: String, to_state: String, timing_state: Strin
 		_kill_tween()
 		if on_finished.is_valid():
 			on_finished.call()
-		return
+		return 0.0
 	
 	var transition: GdssTransitionState = _ensure_transition()
 	if transition.tween != null:
@@ -727,6 +732,7 @@ func _start_transition(from_state: String, to_state: String, timing_state: Strin
 		if on_finished.is_valid():
 			on_finished.call()
 	)
+	return transition_time
 
 
 func _tween_method_args(tween: Tween, prop: GdssProp, from_state: String, to_state: String, duration: float) -> bool:
@@ -823,12 +829,14 @@ func _on_node_visibility_changed() -> void:
 	var node: Control = ref as Control
 	if node == null:
 		return
-	var vis: bool = node.visible
+	var vis: bool = node.is_visible_in_tree()
 	if vis == events.last_visible:
 		return
 	events.last_visible = vis
 	if vis:
-		_play_show()
+		_reenter()
+	elif node.visible:
+		_settle_hidden()
 	else:
 		_play_hide()
 
@@ -837,8 +845,153 @@ func _play_show() -> void:
 	_play_event("on_show()")
 
 
-func _on_event_signal(arg: Variant, event_key: String) -> void:
-	_play_event(event_key, arg)
+func _reenter() -> void:
+	if _events != null and _events.exiting:
+		_events.exiting = false
+		_events.exit_id += 1
+	if _events != null and _events.held == EXIT_KEY:
+		if not _resolve_entry().has("on_show()"):
+			_release_hold(_events.hold_id)
+			return
+		_drop_hold()
+	_play_show()
+
+
+func _settle_hidden() -> void:
+	if _events != null and _events.held == EXIT_KEY:
+		_drop_hold()
+	elif _transition == null:
+		return
+	_kill_tween()
+	_apply_overrides(true)
+
+
+func _hold_exit() -> float:
+	var node_type: GdssNodeType = _resolve_gdss_node()
+	if node_type == null or ref == null or not _resolve_entry().has(EXIT_KEY):
+		return 0.0
+	var rest: String = _resting_state(node_type, ref)
+	var events: GdssEventState = _ensure_events()
+	_disarm_hold()
+	events.held = EXIT_KEY
+	var seconds: float = _start_transition(rest, EXIT_KEY, EXIT_KEY)
+	_apply_overrides(true)
+	return seconds
+
+
+static func _hold_descendant_exits(node: Node) -> float:
+	var longest: float = 0.0
+	for child: Node in node.get_children():
+		if not child is CanvasItem or not (child as CanvasItem).visible:
+			continue
+		var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(child as CanvasItem)
+		if stylebox != null:
+			longest = maxf(longest, stylebox._hold_exit())
+		longest = maxf(longest, _hold_descendant_exits(child))
+	return longest
+
+
+static func _reenter_descendants(node: Node) -> void:
+	for child: Node in node.get_children():
+		if not child is CanvasItem or not (child as CanvasItem).visible:
+			continue
+		var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(child as CanvasItem)
+		if stylebox != null and stylebox._events != null and stylebox._events.held == EXIT_KEY:
+			stylebox._reenter()
+		_reenter_descendants(child)
+
+
+static func hide_container(node: CanvasItem) -> void:
+	var seconds: float = _hold_descendant_exits(node) if node.is_inside_tree() and node.visible else 0.0
+	if seconds <= 0.0:
+		node.visible = false
+		return
+	_exit_serial += 1
+	_container_exits.set(node.get_instance_id(), _exit_serial)
+	(Engine.get_main_loop() as SceneTree).create_timer(seconds).timeout.connect(_finish_container_exit.bind(node.get_instance_id(), _exit_serial))
+
+
+static func show_container(node: CanvasItem) -> void:
+	_container_exits.erase(node.get_instance_id())
+	node.visible = true
+	_reenter_descendants(node)
+
+
+static func _finish_container_exit(node_id: int, serial: int) -> void:
+	if int(_container_exits.get(node_id, 0)) != serial:
+		return
+	_container_exits.erase(node_id)
+	var node: CanvasItem = instance_from_id(node_id) as CanvasItem
+	if node != null:
+		node.visible = false
+
+
+func _finish_exit(id: int) -> void:
+	if _events == null or not _events.exiting or id != _events.exit_id:
+		return
+	_events.exiting = false
+	var node: Control = ref as Control
+	if node == null:
+		return
+	_set_node_visible(node, false)
+	_settle_hidden()
+
+
+func _set_node_visible(node: CanvasItem, value: bool) -> void:
+	if node.visible == value:
+		return
+	var events: GdssEventState = _ensure_events()
+	events.self_toggle = true
+	node.visible = value
+	events.self_toggle = false
+
+
+static func _shown_in_tree(node: Node) -> bool:
+	var item: Node = node
+	while item is CanvasItem:
+		if item.is_inside_tree():
+			return (item as CanvasItem).is_visible_in_tree()
+		if not (item as CanvasItem).visible:
+			return false
+		item = item.get_parent()
+	return true
+
+
+func _dispatch_signal(...args: Array) -> void:
+	var sig: String = args.pop_back()
+	var key: String = _match_event(sig, args)
+	if not key.is_empty():
+		_play_event(key, args.front() if not args.is_empty() else true)
+
+
+func _match_event(sig: String, args: Array) -> String:
+	var prefix: String = sig + "("
+	var best: String = ""
+	var best_size: int = -1
+	for key: Variant in _resolve_entry():
+		if not key is String or not (key as String).begins_with(prefix):
+			continue
+		var patterns: Array = _event_patterns(key)
+		if patterns.size() > best_size and GdssValue.args_match(patterns, args):
+			best = key
+			best_size = patterns.size()
+	return best
+
+
+static func _warn_unreachable(node: Node, key: String, sig: String) -> void:
+	var warn_key: String = node.get_class() + "|" + key
+	if _warned_patterns.has(warn_key) or _event_patterns(key).size() <= _signal_arg_count(node, sig):
+		return
+	_warned_patterns.set(warn_key, true)
+	push_warning("GDSS: '%s' has more arguments than %s's '%s' signal passes, so it never plays" % [key, node.get_class(), sig])
+
+
+static func _event_patterns(key: String) -> Array:
+	var cached: Variant = _patterns.get(key)
+	if cached == null:
+		cached = GdssValue.event_patterns(key)
+		_patterns.set(key, cached)
+	return cached
 
 
 func _play_event(event_key: String, arg: Variant = true) -> void:
@@ -874,7 +1027,7 @@ func _run_event(event_key: String, options: Dictionary) -> void:
 		_enter_hold(event_key, options)
 		_play_sfx(event_key)
 		return
-	if _events != null and not _events.held.is_empty() and (_events.hold_next or _events.hold_signal == StringName(event_key.trim_suffix("()"))):
+	if _events != null and not _events.held.is_empty() and (_events.hold_next or _events.hold_signal == StringName(GdssValue.event_signal(event_key))):
 		_release_hold(_events.hold_id)
 	_pulse(event_key, int(options.get("repeat", 1)))
 	_play_sfx(event_key)
@@ -1005,25 +1158,28 @@ func _play_sfx(state_key: String) -> void:
 
 
 func _sync_event_signals(node: Node) -> void:
+	if _events != null and not _events.exiting and _events.held != EXIT_KEY and node.is_connected(&"visibility_changed", _on_node_visibility_changed):
+		_events.last_visible = _shown_in_tree(node)
 	var entry: Dictionary = _resolve_entry()
 	if is_same(entry, _events_synced_for):
 		return
 	_events_synced_for = entry
-	if _events != null and not _events.held.is_empty() and not GdssValue.is_hold(GdssValue.event_options(entry, _events.held)):
+	if _events != null and not _events.held.is_empty() and _events.held != EXIT_KEY and not GdssValue.is_hold(GdssValue.event_options(entry, _events.held)):
 		_drop_hold()
+	var wanted: Dictionary = {}
+	for key: Variant in entry:
+		var sig: String = GdssValue.event_signal(key) if key is String else ""
+		if not sig.is_empty():
+			wanted.set(sig, true)
+			if not (key as String).ends_with("()") and node.has_signal(sig):
+				_warn_unreachable(node, key, sig)
 	if _events != null and not _events.callables.is_empty():
 		for sig: String in _events.callables.keys():
-			if not entry.has(sig + "()"):
+			if not wanted.has(sig):
 				_disconnect_event_signal(node, sig)
-	for key: String in entry:
-		if not key.ends_with("()"):
-			continue
-		var sig: String = key.trim_suffix("()")
+	for sig: String in wanted:
 		if (_events == null or not _events.callables.has(sig)) and node.has_signal(sig):
-			var cb: Callable = _play_event.bind(key)
-			var arg_count: int = _signal_arg_count(node, sig)
-			if arg_count > 0:
-				cb = _on_event_signal.bind(key).unbind(arg_count - 1) if arg_count > 1 else _on_event_signal.bind(key)
+			var cb: Callable = _dispatch_signal.bind(sig)
 			node.connect(sig, cb)
 			_ensure_events().callables.set(sig, cb)
 	_sync_visibility_signal(node, entry.has("on_show()") or entry.has("on_hide()"))
@@ -1046,7 +1202,7 @@ func _sync_visibility_signal(node: Node, wanted: bool) -> void:
 		return
 	var events: GdssEventState = _ensure_events()
 	events.self_toggle = false
-	events.last_visible = (node as Control).visible
+	events.last_visible = _shown_in_tree(node)
 	node.connect(&"visibility_changed", _on_node_visibility_changed)
 
 
@@ -1068,37 +1224,37 @@ func _play_hide() -> void:
 	var node: Control = ref as Control
 	if node == null:
 		return
-	var node_type: GdssNodeType = _resolve_gdss_node()
-	if node_type == null or not _resolve_entry().has("on_hide()") or not node.is_inside_tree():
-		if node != null and node.visible:
-			_ensure_events().self_toggle = true
-			node.visible = false
+	if not node.is_inside_tree() or _resolve_gdss_node() == null:
+		_set_node_visible(node, false)
 		return
-	if not node.visible:
-		_ensure_events().self_toggle = true
-		node.visible = true
-	_start_transition(_resting_state(node_type, node), "on_hide()", "on_hide()", func() -> void:
-		if is_instance_valid(node) and node.visible:
-			_ensure_events().self_toggle = true
-			node.visible = false
-	)
+	_set_node_visible(node, true)
+	var seconds: float = maxf(_hold_exit(), _hold_descendant_exits(node))
+	if seconds <= 0.0:
+		_set_node_visible(node, false)
+		_settle_hidden()
+		return
+	var events: GdssEventState = _ensure_events()
+	events.exiting = true
+	events.exit_id += 1
+	(Engine.get_main_loop() as SceneTree).create_timer(seconds).timeout.connect(_finish_exit.bind(events.exit_id))
 
 
 func _request_visible(want_visible: bool) -> void:
 	var node: Control = ref as Control
 	if node == null:
 		return
+	var events: GdssEventState = _ensure_events()
 	if want_visible:
-		if not node.visible:
-			_ensure_events().self_toggle = true
-			node.visible = true
-		_ensure_events().last_visible = true
-		_play_show()
-	else:
-		if not node.visible:
-			return
-		_ensure_events().last_visible = false
-		_play_hide()
+		_set_node_visible(node, true)
+		_reenter_descendants(node)
+		events.last_visible = node.is_visible_in_tree()
+		if events.last_visible:
+			_reenter()
+		return
+	if not node.visible or events.exiting:
+		return
+	events.last_visible = false
+	_play_hide()
 
 
 func _absorb_vars(source: Dictionary) -> void:
@@ -1206,6 +1362,7 @@ func _merge_entry(selector: String, current_classes: PackedStringArray, variatio
 		override_entry = GdssCascade.resolve_override_patches(entry, override_entry)
 		entry = GdssCascade.merge_entries(entry, override_entry)
 		GdssCascade.propagate_all(entry, override_entry)
+	GdssValue.layer_event_args(entry)
 	return entry
 
 

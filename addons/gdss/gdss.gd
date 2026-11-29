@@ -509,10 +509,12 @@ static func refresh(node: Node) -> void:
 
 
 ## Sets [param node]'s visibility, playing its GDSS [code]on_show()[/code] /
-## [code]on_hide()[/code] transition if one is defined. Unlike toggling
-## [code]visible[/code] directly, this is interrupt-safe during an exit animation
-## (it knows the intended visibility). Falls back to setting [code]visible[/code]
-## for nodes GDSS isn't styling.
+## [code]on_hide()[/code] transition if one is defined. Hiding also plays the
+## [code]on_hide()[/code] of every visible styled node inside it and waits for the
+## longest exit before hiding, so a dialog can animate out with its overlay. It
+## also works on containers GDSS isn't styling. Unlike setting
+## [code]visible[/code] directly, it is safe to call again during an exit animation,
+## because it tracks the intended visibility.
 ## [codeblock]
 ## GDSS.set_visible(my_menu, false) # plays on_hide(), then hides
 ## [/codeblock]
@@ -521,7 +523,11 @@ static func set_visible(node: Node, visible: bool) -> void:
 		var stylebox: GdssStylebox = GdssNodeBinder.get_primary_stylebox(node as CanvasItem)
 		if stylebox != null:
 			stylebox._request_visible(visible)
-			return
+		elif visible:
+			GdssStylebox.show_container(node as CanvasItem)
+		else:
+			GdssStylebox.hide_container(node as CanvasItem)
+		return
 	if node != null:
 		node.set("visible", visible)
 

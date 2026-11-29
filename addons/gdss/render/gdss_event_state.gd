@@ -15,3 +15,5 @@ var ready_at: Dictionary = {}
 var callables: Dictionary = {}
 var self_toggle: bool = false
 var last_visible: bool = true
+var exiting: bool = false
+var exit_id: int = 0

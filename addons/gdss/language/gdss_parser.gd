@@ -80,6 +80,14 @@ static func parse_paths(paths: PackedStringArray) -> Dictionary[String, Dictiona
 	return parse_all(gathered)
 
 
+static func _layer_events(node: Dictionary) -> void:
+	GdssValue.layer_event_args(node)
+	for key: Variant in node:
+		var value: Variant = node.get(key)
+		if value is Dictionary:
+			_layer_events(value)
+
+
 static func parse_all(sources: PackedStringArray) -> Dictionary[String, Dictionary]:
 	GdssStylesheet.has_descendant_rules = false
 	GdssStylesheet.globals.clear()
@@ -112,6 +120,7 @@ static func parse_all(sources: PackedStringArray) -> Dictionary[String, Dictiona
 	_patch_composites = false
 	for selector: String in result:
 		GdssValue.resolve_base_composite_patches(result.get(selector))
+		_layer_events(result.get(selector))
 	GDSS.reset_config()
 	for key: String in GdssStylesheet.global_overrides:
 		GdssStylesheet.globals.set(key, GdssStylesheet.global_overrides.get(key))
@@ -265,8 +274,10 @@ static func _parse_block(tokens: Array[String], pos: int, result: Dictionary, pa
 			var close: int = pos + 2
 			while close < tokens.size() and tokens.get(close) != ")":
 				close += 1
+			var event_key: String = GdssValue.event_key(token, " ".join(tokens.slice(pos + 2, close)))
+			if event_key.is_empty():
+				event_key = GdssValue.event_key(token, "")
 			if not parent_selector.is_empty() and close + 1 < tokens.size() and tokens.get(close + 1) == "{":
-				var event_key: String = GdssValue.LEGACY_EVENTS.get(token, token) + "()"
 				_ensure_selector(result, parent_selector, known_states)
 				if not annotations.is_empty() and event_key != "on_show()" and event_key != "on_hide()":
 					(result.get(parent_selector).get_or_add(event_key, {}) as Dictionary).set(GdssValue.EVENT_OPTIONS_KEY, annotations)

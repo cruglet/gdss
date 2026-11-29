@@ -67,7 +67,9 @@ The stylesheet is saved to `res://theme.tgdss` by default. You can change that i
 
 - State blocks restyle interaction states like `:hover`, `:pressed`, `:focus`, and `:disabled`. You can group them too: `:hover, :pressed { ... }`.
 
-- Event blocks play once when a signal fires, like `mouse_exited() { sfx: $UNHOVER }`. Any signal on the node works, including your script's own (`my_signal() { ... }`), and only the signals a sheet actually uses get connected. `on_show()` and `on_hide()` animate visibility changes.
+- Event blocks play once when a signal fires, like `mouse_exited() { sfx: $UNHOVER }`. Any signal on the node works, including your script's own (`my_signal() { ... }`), and only the signals a sheet actually uses get connected. `on_show()` and `on_hide()` animate visibility changes, including a parent being shown or hidden. Hide with `GDSS.hide()` and every `on_hide()` inside the node plays before it disappears, even when the node itself isn't styled.
+
+- Event blocks can match a signal's arguments. `toggled(true) { }` plays only when `toggled` passes `true`, and `item_selected(2) { }` only for the third item. Arguments can be `true`, `false`, numbers or strings, compared in order, and any you leave out match anything. When several blocks match, the one with the most arguments plays, on top of the plain `toggled() { }` block's values.
 
 - Annotations above an event block (or in front of it on the same line) change how it plays, and they combine freely:
 
