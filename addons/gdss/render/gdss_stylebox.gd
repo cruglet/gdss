@@ -1,9 +1,20 @@
 @tool
 class_name GdssStylebox
-extends StyleBox
+extends GdssGpuRenderer
 
-const _NONE: Dictionary = {}
-const _NO_PROPS: Array[GdssProp] = []
+enum ArgKind { LITERAL, VALUE, GLOBAL, INSTANCE, LOCAL, DOLLAR }
+
+const _NO_INPUTS: Array = []
+
+static var _no_props: Array[GdssProp] = _read_only_props()
+static var _interned: Dictionary = {}
+static var _arg_plans: Dictionary = {}
+
+
+static func _read_only_props() -> Array[GdssProp]:
+	var props: Array[GdssProp] = []
+	props.make_read_only()
+	return props
 
 
 func _resolve_time(prop_name: String, state: String) -> float:
@@ -18,12 +29,12 @@ func _default_state() -> String:
 	return node_type.states.get(0) if node_type and not node_type.states.is_empty() else "all"
 
 
-func _transition_candidates(from_state: String, to_state: String) -> PackedStringArray:
+func _transition_candidates(from_state: String, to_state: String, in_flight: bool = true) -> PackedStringArray:
 	var animatable: Dictionary = _get_animatable_props()
 	var entry: Dictionary = _resolve_entry()
 	var names: Dictionary[String, bool] = {}
 	var sources: Array = [entry.get(from_state), entry.get(to_state)]
-	if _transition != null:
+	if in_flight and _transition != null:
 		sources.append(_transition.values)
 		sources.append(_transition.args)
 	for source: Variant in sources:
@@ -43,29 +54,19 @@ var _ref_node: Node = null
 var _applying: bool = false
 
 var _entry_cache: Dictionary = _NONE
-var _entry_cache_dirty: bool = true
-var _entry_cache_classes: PackedStringArray = []
-var _entry_cache_variation: String = ""
-var _entry_cache_overrides: Variant = null
-var _entry_cache_ancestry: String = ""
+var _entry_inputs: Array = _NO_INPUTS
 var _scoped_vars: Dictionary = _NONE
-var _ancestor_states_dirty: bool = true
-var _ancestor_states: bool = false
-var _styled_props_cache: Dictionary = _NONE
-var _styled_props_dirty: bool = true
+var _ancestor_states: int = -1
+var _styled_props_cache: Variant = null
 var _shared: GdssSharedEntry = null
-
-var _method_args_cache: Dictionary = _NONE
 
 var _gdss_node: GdssNodeType = null
 
-var _gpu: GdssGpuRenderer = null
 var _style_vals_cache: Dictionary = _NONE
-var _style_dynamic: Array[GdssProp] = _NO_PROPS
-var _style_vals_state: String = "￿"
-var _nonstyle_dynamic: Array[GdssProp] = _NO_PROPS
-var _nonstyle_state: String = "￿"
-var _event_callables: Dictionary = _NONE
+var _style_dynamic: Array[GdssProp] = _no_props
+var _style_vals_state: String = GdssTransitionState.UNSET_STATE
+var _nonstyle_dynamic: Array[GdssProp] = _no_props
+var _nonstyle_state: String = GdssTransitionState.UNSET_STATE
 
 var ref: Node:
 	get:
@@ -95,7 +96,7 @@ var ref: Node:
 		_connect_ref_signals(v)
 
 
-var _seeding: bool = false
+static var _seeding: bool = false
 var _first_drawn_frame: int = -1
 var current_state: String = "":
 	set(s):
@@ -116,11 +117,13 @@ var current_state: String = "":
 				_release_hold(_events.hold_id)
 			return
 		var previous: String = current_state
+		var settle: bool = _transition != null and _transition.needs_apply
 		if not previous.is_empty() and _was_rendered():
 			_start_transition(previous, s)
 			_play_sfx(s)
 		current_state = s
-		_apply_overrides(not previous.is_empty())
+		if settle or _state_changes_overrides(previous, s):
+			_apply_overrides(not previous.is_empty())
 		_notify_descendant_rules()
 		if ref != null:
 			_safe_redraw()
@@ -130,12 +133,13 @@ var _transition: GdssTransitionState = null
 var _state_sync_queued: bool = false
 var _applied_node_props: Dictionary = _NONE
 var _applied_overrides: Dictionary = _NONE
-var _live_applied: Dictionary = _NONE
+var _theme_memo: Dictionary = _NONE
+var _memo_entry: Dictionary = _NONE
+var _bulk: int = 0
+var _font_xform: bool = false
 var _style_revision: int = 0
 
-var _self_toggle: bool = false
 var _events_synced_for: Variant = null
-var _last_visible: bool = true
 var _events: GdssEventState = null
 
 
@@ -236,27 +240,26 @@ func _invalidate_entry_cache() -> void:
 	var node: Node = ref
 	if node == null:
 		return
-	for stylebox: GdssStylebox in GdssNodeBinder.get_slots(node).values():
-		if stylebox != null and stylebox != self:
+	for stylebox: GdssStylebox in GdssNodeBinder.get_styleboxes(node):
+		if stylebox != self:
 			stylebox._invalidate_entry_cache_self()
 
 
 func _invalidate_entry_cache_self() -> void:
-	_entry_cache_dirty = true
-	_styled_props_dirty = true
+	_styled_props_cache = null
 	_entry_cache = _NONE
-	_entry_cache_ancestry = ""
-	_ancestor_states_dirty = true
+	_entry_inputs = _NO_INPUTS
+	_ancestor_states = -1
 	_shared = null
-	_method_args_cache = _NONE
 	_gdss_node = null
-	_style_vals_state = "￿"
+	_style_vals_state = GdssTransitionState.UNSET_STATE
 	_style_vals_cache = _NONE
-	_style_dynamic = _NO_PROPS
+	_style_dynamic = _no_props
 	if _transition != null:
-		_transition.style_state = "￿"
-	_nonstyle_state = "￿"
-	_nonstyle_dynamic = _NO_PROPS
+		_transition.style_state = GdssTransitionState.UNSET_STATE
+	_nonstyle_state = GdssTransitionState.UNSET_STATE
+	_nonstyle_dynamic = _no_props
+	_memo_entry = _NONE
 
 
 func _resolve_gdss_node() -> GdssNodeType:
@@ -272,9 +275,7 @@ func _resolve_gdss_node() -> GdssNodeType:
 func _on_parsed_changed() -> void:
 	if ref == null:
 		return
-	for method: GdssMethod in GDSS._get_gdss_methods().values():
-		if method.returns_texture:
-			method.clear_live_textures()
+	GDSS._invalidate_texture_cache()
 	_invalidate_entry_cache()
 	_apply_overrides()
 	emit_changed()
@@ -300,30 +301,89 @@ func _clear_overrides() -> void:
 
 
 func _apply_theme_prop(prop: GdssProp, control: Variant, node_type: GdssNodeType, val: Variant) -> void:
+	if _theme_memo.has(prop.name):
+		var memo: Variant = _theme_memo.get(prop.name)
+		if typeof(memo) == typeof(val) and memo == val:
+			return
+	_open_bulk()
 	if prop.category == GdssProp.Category.NODE_PROPERTY:
 		_applied_node_props = _writable(_applied_node_props)
 	else:
 		_applied_overrides = _writable(_applied_overrides)
-	if _live_applied.has(prop.name):
-		_live_applied.erase(prop.name)
-	if GdssThemeApplier.apply(prop, control, node_type, val, _applied_overrides, _applied_node_props):
+	_theme_memo = _writable(_theme_memo)
+	_theme_memo.set(prop.name, val)
+	var font_changed: bool = GdssThemeApplier.apply(prop, control, node_type, val, _applied_overrides, _applied_node_props)
+	_forget_overwritten(prop, node_type)
+	if font_changed:
 		_refresh_font_transform(control, node_type)
 
 
+func _forget_overwritten(prop: GdssProp, node_type: GdssNodeType) -> void:
+	if prop.name == "modulate":
+		_theme_memo.erase("opacity")
+	elif prop.category == GdssProp.Category.COLOR and not prop.category_subproperties.is_empty() and _theme_memo.size() > 1:
+		for key: String in node_type.color_targets(prop):
+			if key != prop.name and _theme_memo.has(key):
+				_theme_memo.erase(key)
+		if node_type.is_static:
+			for key: String in node_type.color_targets(prop):
+				_theme_memo.erase("slot:" + key)
+
+
+func _open_bulk() -> void:
+	if _bulk != 1:
+		return
+	_bulk = 2
+	var target: Variant = ref
+	target.begin_bulk_theme_override()
+
+
+func _close_bulk() -> void:
+	if _bulk == 2:
+		var target: Variant = ref
+		target.end_bulk_theme_override()
+		_applied_overrides = _intern(_applied_overrides)
+		if not GdssSharedEntry._holds_objects(_theme_memo):
+			_theme_memo = _intern(_theme_memo)
+	_bulk = 0
+
+
 func remove_applied_overrides(control: Variant) -> void:
-	_live_applied = _NONE
+	_theme_memo = _NONE
 	if _applied_overrides.is_empty():
 		return
-	GdssThemeApplier.remove_overrides(control, _applied_overrides)
+	GdssThemeApplier.remove_overrides(control, _writable(_applied_overrides))
+	_applied_overrides = _NONE
 
 
 func _override_slot_color(control: Variant, node_type: GdssNodeType, key: String, value: Color) -> void:
+	var memo_key: String = "slot:" + key
+	if _theme_memo.get(memo_key) == value:
+		return
+	_theme_memo = _writable(_theme_memo)
+	_theme_memo.set(memo_key, value)
+	_open_bulk()
 	_applied_overrides = _writable(_applied_overrides)
 	GdssThemeApplier.override_color(control, node_type, key, value, _applied_overrides)
 
 
 static func _writable(source: Dictionary) -> Dictionary:
-	return {} if source.is_read_only() else source
+	return source.duplicate() if source.is_read_only() else source
+
+
+static func _intern(source: Dictionary) -> Dictionary:
+	if source.is_read_only():
+		return source
+	if source.is_empty():
+		return _NONE
+	var shared: Variant = _interned.get(source)
+	if shared != null:
+		return shared
+	if _interned.size() >= 4096:
+		_interned.clear()
+	source.make_read_only()
+	_interned.set(source, source)
+	return source
 
 
 func _set_tweened(prop_name: String, value: Variant) -> void:
@@ -366,36 +426,38 @@ func _apply_overrides(clear: bool = true) -> void:
 		return
 	if not GDSS.resolve_mode(node):
 		return
-	var control: Variant = node
-	control.begin_bulk_theme_override()
-	_apply_overrides_unwrapped(node_type, control, clear)
-	control.end_bulk_theme_override()
+	_bulk = 1
+	_apply_overrides_unwrapped(node_type, node, clear)
+	_close_bulk()
 
 
 func _apply_overrides_unwrapped(node_type: GdssNodeType, control: Variant, clear: bool) -> void:
 	if _applying:
 		return
 	_applying = true
-	if clear:
-		_clear_overrides()
 	var entry: Dictionary = _resolve_entry()
+	var clean: bool = clear or is_same(entry, _memo_entry) \
+		or (_theme_memo.is_empty() and _applied_overrides.is_empty() and _applied_node_props.is_empty())
+	if clear and not is_same(entry, _memo_entry):
+		_open_bulk()
+		_clear_overrides()
+	_memo_entry = entry if clean else _NONE
 	var state: String = _get_state()
 	var styled: Dictionary = _entry_styled_props(entry)
 	var slot_states: PackedStringArray = node_type.states if node_type.is_static and not _slot_state.is_empty() else PackedStringArray()
 	var is_secondary_slot: bool = not slot_states.is_empty() and _slot_state != slot_states.get(0)
-	for prop: GdssProp in node_type.get_enabled_props():
+	for prop: GdssProp in _apply_plan(node_type, styled):
 		if prop.category == GdssProp.Category.STYLE:
-			if prop.name == "padding":
-				var pad_raw: Variant = _tweened(prop.name, _get_val_cached(prop.name, entry, state, prop.get_default_value()))
-				_apply_padding(Vector4(pad_raw if pad_raw != null else prop.get_default_value()))
+			var pad_raw: Variant = _tweened(prop.name, _get_val_cached(prop.name, entry, state, prop.get_default_value()))
+			_apply_padding(Vector4(pad_raw if pad_raw != null else prop.get_default_value()))
 			continue
-		if is_secondary_slot or not styled.has(prop.name):
+		if is_secondary_slot:
 			continue
 		var val: Variant = _get_val_cached(prop.name, entry, state, prop.get_default_value())
 		if val == null:
 			val = prop.get_default_value()
 		_apply_theme_prop(prop, control, node_type, val)
-		if prop.category == GdssProp.Category.COLOR:
+		if prop.category == GdssProp.Category.COLOR and not slot_states.is_empty():
 			for slot: String in slot_states.slice(1):
 				var slot_color: String = prop.name.trim_suffix("color") + slot + "_color"
 				var slot_val: Variant = _get_val_cached(prop.name, entry, slot, val)
@@ -403,6 +465,44 @@ func _apply_overrides_unwrapped(node_type: GdssNodeType, control: Variant, clear
 					_override_slot_color(control, node_type, slot_color, slot_val)
 	_refresh_font_transform(control, node_type)
 	_applying = false
+
+
+func _state_changes_overrides(from_state: String, to_state: String) -> bool:
+	if _shared == null or from_state.is_empty() or _memo_entry.is_empty() or not is_same(_resolve_entry(), _memo_entry):
+		return true
+	return _plan_touches(from_state) or _plan_touches(to_state)
+
+
+func _plan_touches(state: String) -> bool:
+	if _shared.plan_states.has(state):
+		return _shared.plan_states.get(state)
+	var block: Variant = _memo_entry.get(state)
+	var touches: bool = false
+	if block is Dictionary:
+		for prop: GdssProp in _shared.apply_plan:
+			if (block as Dictionary).has(prop.name):
+				touches = true
+				break
+	_shared.plan_states.set(state, touches)
+	return touches
+
+
+func _apply_plan(node_type: GdssNodeType, styled: Dictionary) -> Array[GdssProp]:
+	var props: Array[GdssProp] = node_type.get_enabled_props()
+	if _shared != null and is_same(_shared.apply_plan_source, props):
+		return _shared.apply_plan
+	var plan: Array[GdssProp] = []
+	for prop: GdssProp in props:
+		if prop.category == GdssProp.Category.STYLE:
+			if prop.name == "padding":
+				plan.append(prop)
+		elif styled.has(prop.name):
+			plan.append(prop)
+	if _shared != null:
+		_shared.apply_plan = plan
+		_shared.apply_plan_source = props
+		_shared.plan_states.clear()
+	return plan
 
 
 func _apply_single_override(prop: GdssProp, val: Variant) -> void:
@@ -416,7 +516,12 @@ func _apply_single_override(prop: GdssProp, val: Variant) -> void:
 		val = prop.get_default_value()
 	var was_applying: bool = _applying
 	_applying = true
+	var outer: int = _bulk
+	if outer == 0:
+		_bulk = 1
 	_apply_theme_prop(prop, node, node_type, val)
+	if outer == 0:
+		_close_bulk()
 	_applying = was_applying
 
 
@@ -426,6 +531,7 @@ func _kill_tween() -> void:
 	if _transition.tween != null:
 		_transition.tween.kill()
 	_transition = null
+	_style_revision += 1
 
 
 func reapply() -> void:
@@ -436,6 +542,8 @@ func reapply() -> void:
 
 
 func refresh_globals() -> void:
+	if _transition != null:
+		_transition.live_generation = -1
 	if _applying:
 		return
 	var node: Node = ref
@@ -459,22 +567,18 @@ func refresh_globals() -> void:
 		if val == null:
 			val = prop.get_default_value()
 		values.append(val)
-		if not changed and (not _live_applied.has(prop.name) or _live_applied.get(prop.name) != val):
+		if not changed and (not _theme_memo.has(prop.name) or typeof(_theme_memo.get(prop.name)) != typeof(val) or _theme_memo.get(prop.name) != val):
 			changed = true
 	if not changed:
 		return
 	_applying = true
-	var control: Variant = node
-	control.begin_bulk_theme_override()
+	_bulk = 1
 	for i: int in _nonstyle_dynamic.size():
-		var prop: GdssProp = _nonstyle_dynamic.get(i)
-		_apply_theme_prop(prop, control, node_type, values.get(i))
-		_live_applied = _writable(_live_applied)
-		_live_applied.set(prop.name, values.get(i))
+		_apply_theme_prop(_nonstyle_dynamic.get(i), node, node_type, values.get(i))
 	var styled: Dictionary = _entry_styled_props(entry)
 	if styled.has("char_skew") or styled.has("char_embolden"):
-		_refresh_font_transform(control, node_type)
-	control.end_bulk_theme_override()
+		_refresh_font_transform(node, node_type)
+	_close_bulk()
 	_applying = false
 
 
@@ -505,6 +609,23 @@ func queue_state_sync(node_type: GdssNodeType) -> void:
 		_sync_active_state.call_deferred()
 
 
+func _sync_state_in_draw(node_type: GdssNodeType) -> void:
+	_drawn_in_pass = true
+	if _state_sync_queued or not ref is CanvasItem:
+		return
+	var active: String = node_type.resolve_state(ref as CanvasItem)
+	if active == current_state:
+		return
+	if current_state.is_empty() or _applying or (_events != null and not _events.held.is_empty()) \
+		or (_transition != null and _transition.needs_apply) \
+		or _state_changes_overrides(current_state, active) \
+		or (GdssStylesheet.has_descendant_rules and _has_ancestor_state_rules()):
+		_state_sync_queued = true
+		_sync_active_state.call_deferred()
+		return
+	current_state = active
+
+
 func _sync_active_state() -> void:
 	_state_sync_queued = false
 	var node: Node = ref
@@ -516,39 +637,71 @@ func _sync_active_state() -> void:
 	current_state = node_type.resolve_state(node as CanvasItem)
 
 
+func _transition_plan(from_state: String, to_state: String, timing_state: String) -> Array:
+	var key: String = from_state + "|" + to_state + "|" + timing_state
+	if _shared != null and _shared.transition_plans.has(key):
+		return _shared.transition_plans.get(key)
+	var default_state: String = _default_state()
+	var time_raw: Variant = _get_parsed_val("transition_time", timing_state, 0.0)
+	var base_time_raw: Variant = _get_parsed_val("transition_time", default_state, 0.0)
+	var longest: float = maxf(GdssTransition.longest_time(time_raw), GdssTransition.time_in(time_raw, base_time_raw, GdssValue.SCOPED_TIME_ANY))
+	var trans: Tween.TransitionType = GdssTransition.resolve_trans(_get_parsed_val("transition_func", timing_state, "LINEAR"))
+	var ease: Tween.EaseType = GdssTransition.resolve_ease(_get_parsed_val("transition_type", timing_state, "EASE_OUT"))
+	var props: Array[GdssProp] = []
+	var times: PackedFloat64Array = []
+	var animatable: Dictionary = _get_animatable_props()
+	for prop_name: String in _transition_candidates(from_state, to_state, false):
+		props.append(animatable.get(prop_name))
+		times.append(GdssTransition.time_in(time_raw, base_time_raw, prop_name))
+	var plan: Array = [longest, trans, ease, props, times, time_raw, base_time_raw]
+	var entry: Dictionary = _resolve_entry()
+	var cacheable: bool = _shared != null
+	for timing_key: String in ["transition_time", "transition_func", "transition_type"]:
+		if GdssValue.is_live(GdssCascade.raw_value(entry, timing_state, timing_key)) or GdssValue.is_live(GdssCascade.raw_value(entry, default_state, timing_key)):
+			cacheable = false
+	if cacheable:
+		_shared.transition_plans.set(key, plan)
+	return plan
+
+
 func _start_transition(from_state: String, to_state: String, timing_state: String = "", on_finished: Callable = Callable()) -> void:
 	var ts: String = timing_state if not timing_state.is_empty() else to_state
-	var default_state: String = _default_state()
-	var time_raw: Variant = _get_parsed_val("transition_time", ts, 0.0)
-	var base_time_raw: Variant = _get_parsed_val("transition_time", default_state, 0.0)
-	var transition_time: float = GDSS.scaled_duration(maxf(
-		GdssTransition.longest_time(time_raw),
-		GdssTransition.time_in(time_raw, base_time_raw, GdssValue.SCOPED_TIME_ANY)))
+	var resolved_from: String = from_state if not from_state.is_empty() else _default_state()
+	var plan: Array = _transition_plan(resolved_from, to_state, ts)
+	var transition_time: float = GDSS.scaled_duration(plan.get(0))
 	if transition_time <= 0.0 or ref == null or not ref.is_inside_tree():
 		_kill_tween()
 		if on_finished.is_valid():
 			on_finished.call()
 		return
 	
-	var resolved_from: String = from_state if not from_state.is_empty() else default_state
-	
-	var trans: Tween.TransitionType = GdssTransition.resolve_trans(_get_parsed_val("transition_func", ts, "LINEAR"))
-	var ease: Tween.EaseType = GdssTransition.resolve_ease(_get_parsed_val("transition_type", ts, "EASE_OUT"))
-	
 	var tweener_count: int = 0
+	var needs_apply: bool = false
 	var pending_tween: Tween = (Engine.get_main_loop() as SceneTree).create_tween()
 	pending_tween.set_parallel(true)
-	pending_tween.set_trans(trans)
-	pending_tween.set_ease(ease)
+	pending_tween.set_trans(plan.get(1))
+	pending_tween.set_ease(plan.get(2))
 	
-	var animatable: Dictionary = _get_animatable_props()
-	for prop_name: String in _transition_candidates(resolved_from, to_state):
-		var prop: GdssProp = animatable.get(prop_name)
-		var prop_time: float = GDSS.scaled_duration(GdssTransition.time_in(time_raw, base_time_raw, prop_name))
+	var props: Array[GdssProp] = plan.get(3)
+	var times: PackedFloat64Array = plan.get(4)
+	if _transition != null:
+		var animatable: Dictionary = _get_animatable_props()
+		props = props.duplicate()
+		times = times.duplicate()
+		for source: Dictionary in [_transition.values, _transition.args]:
+			for prop_name: String in source:
+				var extra: GdssProp = animatable.get(prop_name)
+				if extra != null and not props.has(extra):
+					props.append(extra)
+					times.append(GdssTransition.time_in(plan.get(5), plan.get(6), prop_name))
+	for i: int in props.size():
+		var prop: GdssProp = props.get(i)
+		var prop_time: float = GDSS.scaled_duration(times.get(i))
 		if prop_time <= 0.0:
 			continue
 		if _tween_method_args(pending_tween, prop, resolved_from, to_state, prop_time) or _tween_value(pending_tween, prop, resolved_from, to_state, prop_time):
 			tweener_count += 1
+			needs_apply = needs_apply or prop.category != GdssProp.Category.STYLE or prop.name == "padding"
 	
 	if tweener_count == 0:
 		pending_tween.kill()
@@ -561,11 +714,15 @@ func _start_transition(from_state: String, to_state: String, timing_state: Strin
 	if transition.tween != null:
 		transition.tween.kill()
 	transition.tween = pending_tween
-	transition.style_state = "￿"
+	transition.style_state = GdssTransitionState.UNSET_STATE
+	transition.needs_apply = transition.needs_apply or needs_apply
 	pending_tween.finished.connect(func() -> void:
+		var settled: GdssTransitionState = _transition
 		_transition = null
+		_style_revision += 1
 		if ref != null:
-			_apply_overrides()
+			if settled == null or settled.needs_apply:
+				_apply_overrides()
 			_safe_redraw()
 		if on_finished.is_valid():
 			on_finished.call()
@@ -602,8 +759,8 @@ func _step_method_tween(t: float, prop_name: String, method: GdssMethod, from_ar
 
 func _tween_value(tween: Tween, prop: GdssProp, from_state: String, to_state: String, duration: float) -> bool:
 	var fallback: Variant = GdssTransition.tween_fallback(prop)
-	var from_value: Variant = _tweened(prop.name, _get_parsed_val(prop.name, from_state, fallback))
-	var pair: Array = GdssTransition.tween_pair(prop.type, from_value, _get_parsed_val(prop.name, to_state, fallback), fallback)
+	var from_value: Variant = _tweened(prop.name, _state_value(prop, from_state, fallback))
+	var pair: Array = GdssTransition.tween_pair(prop.type, from_value, _state_value(prop, to_state, fallback), fallback)
 	if pair.is_empty():
 		return false
 	var from: Variant = pair.front()
@@ -616,6 +773,17 @@ func _tween_value(tween: Tween, prop: GdssProp, from_state: String, to_state: St
 	else:
 		tween.tween_method(_step_value_tween.bind(prop, false), from, to, duration)
 	return true
+
+
+func _state_value(prop: GdssProp, state: String, fallback: Variant) -> Variant:
+	if prop.category == GdssProp.Category.STYLE and _shared != null:
+		var entry: Dictionary = _resolve_entry()
+		if GdssCascade.raw_value(entry, state, prop.name) == null:
+			return fallback
+		var shared: Variant = _shared_state_vals(_resolve_gdss_node(), entry, state)
+		if shared != null:
+			return (shared as Dictionary).get(prop.name, fallback)
+	return _get_parsed_val(prop.name, state, fallback)
 
 
 func _step_value_tween(value: Variant, prop: GdssProp, as_int: bool) -> void:
@@ -648,16 +816,17 @@ func _resting_state(node_type: GdssNodeType, node: Node) -> String:
 
 
 func _on_node_visibility_changed() -> void:
-	if _self_toggle:
-		_self_toggle = false
+	var events: GdssEventState = _ensure_events()
+	if events.self_toggle:
+		events.self_toggle = false
 		return
 	var node: Control = ref as Control
 	if node == null:
 		return
 	var vis: bool = node.visible
-	if vis == _last_visible:
+	if vis == events.last_visible:
 		return
-	_last_visible = vis
+	events.last_visible = vis
 	if vis:
 		_play_show()
 	else:
@@ -842,28 +1011,30 @@ func _sync_event_signals(node: Node) -> void:
 	_events_synced_for = entry
 	if _events != null and not _events.held.is_empty() and not GdssValue.is_hold(GdssValue.event_options(entry, _events.held)):
 		_drop_hold()
-	if not _event_callables.is_empty():
-		for sig: String in _event_callables.keys():
+	if _events != null and not _events.callables.is_empty():
+		for sig: String in _events.callables.keys():
 			if not entry.has(sig + "()"):
 				_disconnect_event_signal(node, sig)
 	for key: String in entry:
+		if not key.ends_with("()"):
+			continue
 		var sig: String = key.trim_suffix("()")
-		if key.ends_with("()") and not _event_callables.has(sig) and node.has_signal(sig):
+		if (_events == null or not _events.callables.has(sig)) and node.has_signal(sig):
 			var cb: Callable = _play_event.bind(key)
 			var arg_count: int = _signal_arg_count(node, sig)
 			if arg_count > 0:
 				cb = _on_event_signal.bind(key).unbind(arg_count - 1) if arg_count > 1 else _on_event_signal.bind(key)
 			node.connect(sig, cb)
-			_event_callables = _writable(_event_callables)
-			_event_callables.set(sig, cb)
+			_ensure_events().callables.set(sig, cb)
 	_sync_visibility_signal(node, entry.has("on_show()") or entry.has("on_hide()"))
 
 
 func _clear_event_signals(node: Node) -> void:
 	_events_synced_for = null
+	if _events != null:
+		for sig: String in _events.callables.keys():
+			_disconnect_event_signal(node, sig)
 	_reset_events()
-	for sig: String in _event_callables.keys():
-		_disconnect_event_signal(node, sig)
 	_sync_visibility_signal(node, false)
 
 
@@ -873,16 +1044,17 @@ func _sync_visibility_signal(node: Node, wanted: bool) -> void:
 	if not wanted:
 		node.disconnect(&"visibility_changed", _on_node_visibility_changed)
 		return
-	_self_toggle = false
-	_last_visible = (node as Control).visible
+	var events: GdssEventState = _ensure_events()
+	events.self_toggle = false
+	events.last_visible = (node as Control).visible
 	node.connect(&"visibility_changed", _on_node_visibility_changed)
 
 
 func _disconnect_event_signal(node: Node, sig: String) -> void:
-	var cb: Callable = _event_callables.get(sig)
+	var cb: Callable = _events.callables.get(sig)
 	if node.is_connected(sig, cb):
 		node.disconnect(sig, cb)
-	_event_callables.erase(sig)
+	_events.callables.erase(sig)
 
 
 static func _signal_arg_count(node: Node, sig: String) -> int:
@@ -899,15 +1071,15 @@ func _play_hide() -> void:
 	var node_type: GdssNodeType = _resolve_gdss_node()
 	if node_type == null or not _resolve_entry().has("on_hide()") or not node.is_inside_tree():
 		if node != null and node.visible:
-			_self_toggle = true
+			_ensure_events().self_toggle = true
 			node.visible = false
 		return
 	if not node.visible:
-		_self_toggle = true
+		_ensure_events().self_toggle = true
 		node.visible = true
 	_start_transition(_resting_state(node_type, node), "on_hide()", "on_hide()", func() -> void:
 		if is_instance_valid(node) and node.visible:
-			_self_toggle = true
+			_ensure_events().self_toggle = true
 			node.visible = false
 	)
 
@@ -918,14 +1090,14 @@ func _request_visible(want_visible: bool) -> void:
 		return
 	if want_visible:
 		if not node.visible:
-			_self_toggle = true
+			_ensure_events().self_toggle = true
 			node.visible = true
-		_last_visible = true
+		_ensure_events().last_visible = true
 		_play_show()
 	else:
 		if not node.visible:
 			return
-		_last_visible = false
+		_ensure_events().last_visible = false
 		_play_hide()
 
 
@@ -941,9 +1113,8 @@ func _absorb_vars(source: Dictionary) -> void:
 func _entry_styled_props(entry: Dictionary) -> Dictionary:
 	if _shared != null:
 		return _shared.styled_props()
-	if _styled_props_dirty:
+	if _styled_props_cache == null:
 		_styled_props_cache = GdssCascade.styled_props(entry)
-		_styled_props_dirty = false
 	return _styled_props_cache
 
 
@@ -952,15 +1123,16 @@ func _resolve_entry() -> Dictionary:
 		return {}
 	if GdssStylesheet.parsed.is_empty():
 		return {}
-	if not _entry_cache_dirty and not Engine.is_editor_hint():
+	var cached: bool = not is_same(_entry_cache, _NONE)
+	if cached and not Engine.is_editor_hint():
 		return _entry_cache
 	var current_classes: PackedStringArray = ref.get_meta(GDSS.CLASSES_META, PackedStringArray()) as PackedStringArray
 	var variation: String = String((ref as Control).theme_type_variation) if ref is Control else ""
 	var override_meta: Variant = ref.get_meta(GDSS.OVERRIDES_META) if ref.has_meta(GDSS.OVERRIDES_META) else null
 	var ancestry: String = _ancestry_key()
-	if not _entry_cache_dirty and _entry_cache_classes == current_classes and _entry_cache_variation == variation and _entry_cache_overrides == override_meta and _entry_cache_ancestry == ancestry:
+	if cached and _entry_inputs == [current_classes, variation, override_meta, ancestry]:
 		return _entry_cache
-	_styled_props_dirty = true
+	_styled_props_cache = null
 	var selector: String = ref.get_class()
 	var override_entry: Dictionary = GdssCascade.build_override_entry(override_meta)
 	var descendant_layers: Array[Dictionary] = _collect_descendant_layers()
@@ -977,13 +1149,17 @@ func _resolve_entry() -> Dictionary:
 	return _cache_entry(entry, current_classes, variation, override_meta, ancestry)
 
 
+func _entry_inputs_current() -> bool:
+	var node: Node = ref
+	if node == null or _shared == null or is_same(_entry_cache, _NONE) or node.has_meta(GDSS.OVERRIDES_META):
+		return false
+	var variation: String = String((node as Control).theme_type_variation) if node is Control else ""
+	return _shared.share_key == ",".join(node.get_meta(GDSS.CLASSES_META, PackedStringArray()) as PackedStringArray) + "|" + variation
+
+
 func _cache_entry(entry: Dictionary, classes: PackedStringArray, variation: String, override_meta: Variant, ancestry: String) -> Dictionary:
 	_entry_cache = entry
-	_entry_cache_classes = classes
-	_entry_cache_variation = variation
-	_entry_cache_overrides = override_meta
-	_entry_cache_ancestry = ancestry
-	_entry_cache_dirty = false
+	_entry_inputs = [classes, variation, override_meta, ancestry] if Engine.is_editor_hint() else _NO_INPUTS
 	return entry
 
 
@@ -1130,10 +1306,9 @@ func _ancestor_state_overlay(rule: Dictionary, node: Node) -> Dictionary:
 
 
 func _has_ancestor_state_rules() -> bool:
-	if not _ancestor_states_dirty:
-		return _ancestor_states
-	_ancestor_states = false
-	_ancestor_states_dirty = false
+	if _ancestor_states != -1:
+		return _ancestor_states == 1
+	_ancestor_states = 0
 	var container: Variant = _resolve_entry().get(GdssValue.DESCENDANTS_KEY)
 	if not container is Dictionary:
 		return false
@@ -1143,7 +1318,7 @@ func _has_ancestor_state_rules() -> bool:
 			continue
 		for state_key: String in rule as Dictionary:
 			if state_key.begins_with(GdssValue.ANCESTOR_STATE_PREFIX):
-				_ancestor_states = true
+				_ancestor_states = 1
 				return true
 	return false
 
@@ -1234,15 +1409,20 @@ func _refresh_font_transform(control: Variant, node_type: GdssNodeType) -> void:
 	if control == null or node_type == null or node_type.fonts.is_empty():
 		return
 	var entry: Dictionary = _resolve_entry()
+	var styled: Dictionary = _entry_styled_props(entry)
+	if not _font_xform and not styled.has("char_skew") and not styled.has("char_embolden"):
+		return
 	var state: String = _get_state()
 	var skew: Variant = _tweened("char_skew", _get_val_cached("char_skew", entry, state, Vector2.ZERO))
 	var embolden: Variant = _tweened("char_embolden", _get_val_cached("char_embolden", entry, state, 0.0))
-	GdssThemeApplier.apply_font_transform(control, node_type,
+	_font_xform = GdssThemeApplier.apply_font_transform(control, node_type,
 		skew if skew is Vector2 else Vector2.ZERO,
-		float(embolden) if embolden is int or embolden is float else 0.0)
+		float(embolden) if embolden is int or embolden is float else 0.0, _open_bulk)
 
 
 func _apply_padding(padding: Vector4) -> void:
+	if padding == Vector4(content_margin_left, content_margin_right, content_margin_top, content_margin_bottom):
+		return
 	set_content_margin(SIDE_LEFT, padding.x)
 	set_content_margin(SIDE_RIGHT, padding.y)
 	set_content_margin(SIDE_TOP, padding.z)
@@ -1287,66 +1467,79 @@ func _resolve_composite_part_f(part: String) -> float:
 	return 0.0
 
 
-func _resolve_method_args(descriptor: Dictionary, state_key: String = "") -> Array[Variant]:
-	var method_name: String = descriptor.get(GdssValue.METHOD_KEY)
-	var raw_args: Array = descriptor.get("args", [])
-	var has_live_ref: bool = false
-	for raw: Variant in raw_args:
-		if raw is Dictionary:
-			has_live_ref = true
-			break
-		var s: String = (raw as String).strip_edges()
-		if s.begins_with("$") or s.begins_with(GdssValue.GLOBAL_REF) or s.begins_with(GdssValue.INSTANCE_REF):
-			has_live_ref = true
-			break
-		if s.begins_with(GdssValue.LOCAL_REF) and _scoped_vars.has(s.substr(GdssValue.LOCAL_REF.length())):
-			has_live_ref = true
-			break
-	var cache_key: String = ""
-	if not has_live_ref:
-		cache_key = method_name + "\n" + "\n".join(PackedStringArray(raw_args))
-		if _method_args_cache.has(cache_key):
-			return _method_args_cache.get(cache_key)
+static func _arg_plan(method_name: String, raw_args: Array) -> Array:
+	var key: Array = [method_name, raw_args]
+	var cached: Variant = _arg_plans.get(key)
+	if cached != null:
+		return cached
 	var method: GdssMethod = GDSS._get_gdss_methods().get(method_name)
-	var resolved: Array[Variant] = []
+	var steps: Array = []
+	var literal: Array[Variant] = []
+	var dynamic: bool = false
 	for arg_index: int in raw_args.size():
+		var raw: Variant = raw_args.get(arg_index)
 		var param: GdssMethod.Param = method.parameters.get(arg_index) if method != null and arg_index < method.parameters.size() else null
-		if raw_args.get(arg_index) is Dictionary:
-			resolved.append(_resolve_value(raw_args.get(arg_index), null, state_key))
-			continue
-		var stripped: String = (raw_args.get(arg_index) as String).strip_edges()
-		if stripped == "pass":
-			resolved.append(method.parameters.get(arg_index).default_value if method != null and arg_index < method.parameters.size() else null)
-		elif stripped.begins_with(GdssValue.GLOBAL_REF):
-			var key: String = stripped.substr(GdssValue.GLOBAL_REF.length())
-			resolved.append(GdssStylesheet.globals.get(key, null))
-		elif stripped.begins_with(GdssValue.INSTANCE_REF):
-			var key: String = stripped.substr(GdssValue.INSTANCE_REF.length())
-			if ref != null and GdssStylesheet._instance_vars.has(ref.get_instance_id()):
-				resolved.append(GdssStylesheet._instance_vars.get(ref.get_instance_id()).get(key, null))
-			else:
-				resolved.append(GdssStylesheet._instance_defaults.get(key, null))
-		elif stripped.begins_with(GdssValue.LOCAL_REF):
-			resolved.append(_resolve_sentinel(stripped, null))
-		elif stripped.begins_with("$"):
-			var key: String = stripped.substr(1)
-			if GdssStylesheet.globals.has(key):
-				resolved.append(GdssStylesheet.globals.get(key))
-			elif ref != null and GdssStylesheet._instance_vars.has(ref.get_instance_id()):
-				resolved.append(GdssStylesheet._instance_vars.get(ref.get_instance_id()).get(key, null))
-			else:
-				resolved.append(GdssStylesheet._instance_defaults.get(key, null))
+		var step: Array = [ArgKind.LITERAL, null]
+		if raw is Dictionary:
+			step = [ArgKind.VALUE, raw]
 		else:
-			var unquoted: String = stripped.trim_prefix("\"").trim_suffix("\"").trim_prefix("'").trim_suffix("'")
-			var resolved_arg: Variant = method._resolve_arg(unquoted) if method != null else unquoted
-			if resolved_arg is String and param != null and param.type == GdssMethod.ParamType.COLOR:
-				var named: Color = GdssColors.named(resolved_arg as String, GdssColors.MISSING)
-				if named != GdssColors.MISSING:
-					resolved_arg = named
-			resolved.append(resolved_arg)
-	if not has_live_ref:
-		_method_args_cache = _writable(_method_args_cache)
-		_method_args_cache.set(cache_key, resolved)
+			var stripped: String = (raw as String).strip_edges()
+			if stripped == "pass":
+				step = [ArgKind.LITERAL, param.default_value if param != null else null]
+			elif stripped.begins_with(GdssValue.GLOBAL_REF):
+				step = [ArgKind.GLOBAL, stripped.substr(GdssValue.GLOBAL_REF.length())]
+			elif stripped.begins_with(GdssValue.INSTANCE_REF):
+				step = [ArgKind.INSTANCE, stripped.substr(GdssValue.INSTANCE_REF.length())]
+			elif stripped.begins_with(GdssValue.LOCAL_REF):
+				step = [ArgKind.LOCAL, stripped]
+			elif stripped.begins_with("$"):
+				step = [ArgKind.DOLLAR, stripped.substr(1)]
+			else:
+				var unquoted: String = stripped.trim_prefix("\"").trim_suffix("\"").trim_prefix("'").trim_suffix("'")
+				var resolved_arg: Variant = method._resolve_arg(unquoted) if method != null else unquoted
+				if resolved_arg is String and param != null and param.type == GdssMethod.ParamType.COLOR:
+					var named: Color = GdssColors.named(resolved_arg as String, GdssColors.MISSING)
+					if named != GdssColors.MISSING:
+						resolved_arg = named
+				step = [ArgKind.LITERAL, resolved_arg]
+		dynamic = dynamic or step.get(0) != ArgKind.LITERAL
+		steps.append(step)
+		literal.append(step.get(1))
+	var plan: Array = [steps, null if dynamic else literal]
+	if _arg_plans.size() >= 4096:
+		_arg_plans.clear()
+	_arg_plans.set(key, plan)
+	return plan
+
+
+func _resolve_method_args(descriptor: Dictionary, state_key: String = "") -> Array[Variant]:
+	var plan: Array = _arg_plan(descriptor.get(GdssValue.METHOD_KEY), descriptor.get("args", []))
+	if plan.get(1) != null:
+		return plan.get(1)
+	var resolved: Array[Variant] = []
+	for step: Array in plan.get(0):
+		var payload: Variant = step.get(1)
+		match int(step.get(0)):
+			ArgKind.LITERAL:
+				resolved.append(payload)
+			ArgKind.VALUE:
+				resolved.append(_resolve_value(payload, null, state_key))
+			ArgKind.GLOBAL:
+				resolved.append(GdssStylesheet.globals.get(payload, null))
+			ArgKind.INSTANCE:
+				if ref != null and GdssStylesheet._instance_vars.has(ref.get_instance_id()):
+					resolved.append(GdssStylesheet._instance_vars.get(ref.get_instance_id()).get(payload, null))
+				else:
+					resolved.append(GdssStylesheet._instance_defaults.get(payload, null))
+			ArgKind.LOCAL:
+				resolved.append(_resolve_sentinel(payload, null))
+			ArgKind.DOLLAR:
+				if GdssStylesheet.globals.has(payload):
+					resolved.append(GdssStylesheet.globals.get(payload))
+				elif ref != null and GdssStylesheet._instance_vars.has(ref.get_instance_id()):
+					resolved.append(GdssStylesheet._instance_vars.get(ref.get_instance_id()).get(payload, null))
+				else:
+					resolved.append(GdssStylesheet._instance_defaults.get(payload, null))
 	return resolved
 
 
@@ -1483,27 +1676,30 @@ func _build_style_vals(node_type: GdssNodeType, entry: Dictionary, state: String
 		var transition: GdssTransitionState = _transition
 		if transition.style_state != state:
 			transition.style_state = state
-			transition.style_values = {}
-			transition.style_live = []
-			for prop: GdssProp in node_type.get_style_props():
-				var fv: Variant = _get_val_cached(prop.name, entry, state, prop.get_default_value())
-				transition.style_values.set(prop.name, fv if fv != null else prop.get_default_value())
-				if GdssValue.is_live(GdssCascade.raw_value(entry, state, prop.name)):
-					transition.style_live.append(prop)
-			return transition.style_values
-		for prop: GdssProp in transition.style_live:
-			var dv: Variant = _get_val_cached(prop.name, entry, state, prop.get_default_value())
-			transition.style_values.set(prop.name, dv if dv != null else prop.get_default_value())
+			_transition = null
+			transition.style_values = _base_style_vals(node_type, entry, state).duplicate()
+			transition.style_live = _style_dynamic
+			transition.live_generation = GDSS._globals_generation
+			_transition = transition
+		if transition.live_generation != GDSS._globals_generation:
+			transition.live_generation = GDSS._globals_generation
+			for prop: GdssProp in transition.style_live:
+				var dv: Variant = _get_val_cached(prop.name, entry, state, prop.get_default_value())
+				transition.style_values.set(prop.name, dv if dv != null else prop.get_default_value())
 		for key: String in transition.values:
 			if transition.style_values.has(key):
 				transition.style_values.set(key, transition.values.get(key))
 		return transition.style_values
+	return _base_style_vals(node_type, entry, state)
+
+
+func _base_style_vals(node_type: GdssNodeType, entry: Dictionary, state: String) -> Dictionary:
 	if _shared != null:
 		if not _shared.style_static.has(state):
 			_share_style_vals(node_type, entry, state)
-		if _shared.fully_shared.get(state):
+		if _can_share(state):
 			return _adopt_shared_vals(entry, state)
-	if _style_vals_state != state:
+	if _style_vals_state != state or _style_vals_cache.is_read_only():
 		_style_vals_state = state
 		_style_revision += 1
 		if _shared == null:
@@ -1531,17 +1727,41 @@ func _build_style_vals(node_type: GdssNodeType, entry: Dictionary, state: String
 	return _style_vals_cache
 
 
+func _shared_state_vals(node_type: GdssNodeType, entry: Dictionary, state: String) -> Variant:
+	if _shared == null or ref == null or node_type == null:
+		return null
+	var in_flight: GdssTransitionState = _transition
+	_transition = null
+	if not _shared.style_static.has(state):
+		_share_style_vals(node_type, entry, state)
+	var values: Variant = null
+	if _can_share(state):
+		values = _full_shared_vals(entry, state)
+	_transition = in_flight
+	return values
+
+
+func _can_share(state: String) -> bool:
+	return _shared.fully_shared.get(state) or (_shared.default_shared.get(state) and not GdssStylesheet._instance_vars.has(ref.get_instance_id()))
+
+
+func _full_shared_vals(entry: Dictionary, state: String) -> Dictionary:
+	var live: Array = _shared.style_live.get(state)
+	if live.is_empty():
+		return _shared.style_static.get(state)
+	var values: Variant = _shared.full_values(state, GDSS._globals_generation)
+	if values == null:
+		var built: Dictionary = (_shared.style_static.get(state) as Dictionary).duplicate()
+		for prop: GdssProp in live:
+			var value: Variant = _live_value(prop, entry, state)
+			built.set(prop.name, value if value != null else prop.get_default_value())
+		values = _shared.store_full_values(state, GDSS._globals_generation, built)
+	return values
+
+
 func _adopt_shared_vals(entry: Dictionary, state: String) -> Dictionary:
 	var live: Array = _shared.style_live.get(state)
-	var values: Variant = _shared.style_static.get(state)
-	if not live.is_empty():
-		values = _shared.full_values(state, GDSS._globals_generation)
-		if values == null:
-			var built: Dictionary = (_shared.style_static.get(state) as Dictionary).duplicate()
-			for prop: GdssProp in live:
-				var value: Variant = _live_value(prop, entry, state)
-				built.set(prop.name, value if value != null else prop.get_default_value())
-			values = _shared.store_full_values(state, GDSS._globals_generation, built)
+	var values: Dictionary = _full_shared_vals(entry, state)
 	if not is_same(values, _style_vals_cache):
 		_style_vals_cache = values
 		_style_revision += 1
@@ -1571,6 +1791,7 @@ func _share_style_vals(node_type: GdssNodeType, entry: Dictionary, state: String
 		static_vals.set(prop.name, rv if rv != null else prop.get_default_value())
 	static_vals.make_read_only()
 	_shared.fully_shared.set(state, all_shareable and per_node.is_empty())
+	_shared.default_shared.set(state, per_node.is_empty())
 	_shared.style_static.set(state, static_vals)
 	_shared.style_live.set(state, live)
 	_shared.style_per_node.set(state, per_node)
@@ -1595,6 +1816,8 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 		return
 	if _first_drawn_frame == -1:
 		_first_drawn_frame = Engine.get_process_frames()
+	if not node_type.is_static and not Engine.is_editor_hint():
+		_sync_state_in_draw(node_type)
 	var entry: Dictionary = _resolve_entry()
 	var state: String = _get_state()
 	var vals: Dictionary = _build_style_vals(node_type, entry, state)
@@ -1603,23 +1826,20 @@ func _draw(to_canvas_item: RID, rect: Rect2) -> void:
 	if not rect.has_area():
 		return
 	if GDSS.gpu_panels_enabled():
-		if _gpu == null:
-			_gpu = GdssGpuRenderer.new(_safe_redraw)
 		_drawn_in_pass = true
-		_gpu.set_visible(true)
-		if not _gpu.is_current(to_canvas_item, rect, _style_revision):
-			_gpu.draw(to_canvas_item, rect, vals, ref, GDSS.scaled_duration(_resolve_time("bg_texture", _get_state())), _style_revision, _transition != null and not _transition.values.is_empty())
+		_gpu_set_visible(true)
+		if not _gpu_is_current(to_canvas_item, rect, _style_revision):
+			_gpu_draw(to_canvas_item, rect, vals, ref, _fade_seconds, _style_revision, _transition != null and not _transition.values.is_empty())
 		return
 	_free_gpu_ci()
 	GdssCpuRenderer.draw(to_canvas_item, rect, vals)
 
 
+func _fade_seconds() -> float:
+	return GDSS.scaled_duration(_resolve_time("bg_texture", _get_state()))
+
+
 func _end_draw_pass() -> void:
-	if _gpu != null and not _drawn_in_pass:
-		_gpu.set_visible(false)
+	if not _drawn_in_pass:
+		_gpu_set_visible(false)
 	_drawn_in_pass = false
-
-
-func _free_gpu_ci() -> void:
-	if _gpu != null:
-		_gpu.release()

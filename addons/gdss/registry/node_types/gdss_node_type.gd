@@ -71,12 +71,13 @@ var _props_by_name_dirty: bool = true
 
 var _animatable_cache: Dictionary[String, GdssProp] = {}
 var _animatable_source: Array[GdssProp] = []
+var _color_targets: Dictionary[String, PackedStringArray] = {}
 
 const _NON_STORED: PackedStringArray = [
 	"states", "icons", "font_sizes", "fonts", "constants", "colors", "theme_defaults",
 	"_states", "_icons", "_font_sizes", "_fonts", "_constants", "_colors", "_theme_defaults",
 	"_theme_dirty", "_props_cache", "_props_dirty", "_style_props_cache", "_style_props_dirty",
-	"_props_by_name_cache", "_props_by_name_dirty",
+	"_props_by_name_cache", "_props_by_name_dirty", "_color_targets",
 ]
 
 
@@ -136,9 +137,11 @@ func _ensure_theme() -> void:
 
 func invalidate_theme_cache() -> void:
 	_theme_dirty = true
+	_color_targets.clear()
 
 
 func invalidate_props_cache() -> void:
+	_color_targets.clear()
 	_props_dirty = true
 	_props_cache.clear()
 	_style_props_dirty = true
@@ -155,6 +158,21 @@ func get_props_by_name() -> Dictionary[String, GdssProp]:
 		_props_by_name_cache.set(prop.name, prop)
 	_props_by_name_dirty = false
 	return _props_by_name_cache
+
+
+func color_targets(prop: GdssProp) -> PackedStringArray:
+	var targets: Variant = _color_targets.get(prop.name)
+	if targets != null:
+		return targets
+	var keys: PackedStringArray = []
+	if prop.category_subproperties.is_empty():
+		keys.append(prop.name)
+	else:
+		for key: String in [prop.name] + Array(prop.category_subproperties):
+			if colors.has(key):
+				keys.append(key)
+	_color_targets.set(prop.name, keys)
+	return keys
 
 
 func get_default_events() -> PackedStringArray:
@@ -204,8 +222,12 @@ func _end_slot_pass(canvas_item: Node) -> void:
 
 func _sync_state_on_draw(canvas_item: Node) -> void:
 	var stylebox: GdssStylebox = GdssNodeBinder.get_stylebox(canvas_item)
-	if stylebox != null:
-		stylebox.queue_state_sync(self)
+	if stylebox == null:
+		return
+	if stylebox._drawn_in_pass:
+		stylebox._drawn_in_pass = false
+		return
+	stylebox.queue_state_sync(self)
 
 
 const _TRANSFORM_PROP_NAMES: PackedStringArray = [

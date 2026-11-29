@@ -12,3 +12,6 @@ var delay_event: String = ""
 var delay_signal: StringName = &""
 var delay_cancel: Callable = Callable()
 var ready_at: Dictionary = {}
+var callables: Dictionary = {}
+var self_toggle: bool = false
+var last_visible: bool = true

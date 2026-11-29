@@ -43,4 +43,4 @@ func run(t: TC) -> void:
 
 
 func _shown(stylebox: GdssStylebox) -> bool:
-	return stylebox._gpu != null and stylebox._gpu.canvas_item.is_valid() and stylebox._gpu._visible
+	return stylebox._gpu_item.is_valid() and stylebox._gpu_visible

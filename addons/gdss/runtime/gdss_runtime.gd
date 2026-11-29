@@ -9,6 +9,7 @@ const SFX_VOICES: int = 8
 
 var _last_modified: int = 0
 var _pending_purge: Dictionary[int, int] = {}
+var _prebound: Dictionary[int, bool] = {}
 var _sfx_players: Array[AudioStreamPlayer] = []
 var _sfx_next: int = 0
 
@@ -156,9 +157,8 @@ func _reload_parsed() -> void:
 		for key: String in instance_defaults:
 			GdssStylesheet._instance_defaults.set(key, instance_defaults.get(key))
 		GdssStylesheet._instance_scheme_base = GdssStylesheet._instance_defaults.duplicate(true)
-	for method: GdssMethod in GDSS._get_gdss_methods().values():
-		if method.returns_texture:
-			method.clear_live_textures()
+	GDSS._invalidate_texture_cache()
+	GdssStylebox._interned.clear()
 	if not GdssStylesheet.current_scheme.is_empty() and GdssStylesheet.schemes.has(GdssStylesheet.current_scheme):
 		GDSS.set_scheme(GdssStylesheet.current_scheme)
 	_refresh_all_styleboxes()
@@ -245,7 +245,41 @@ func _on_node_added(node: Node) -> void:
 		return
 	if GdssStylesheet.has_descendant_rules and not Engine.is_editor_hint() and GdssNodeBinder.is_bound(node):
 		GdssNodeBinder.reposition(node)
-	_try_bind(node)
+	if not _prebound.erase(node.get_instance_id()):
+		_try_bind(node)
+	elif GDSS.resolve_mode(node) and GdssNodeBinder.entry_inputs_current(node):
+		GdssNodeBinder.sync_event_signals(node)
+	else:
+		_try_bind(node)
+		if GdssNodeBinder.is_bound(node):
+			GdssNodeBinder.refresh(node)
+	if node.get_child_count(true) > 0 and not Engine.is_editor_hint():
+		_prebind_children(node)
+
+
+func _prebind_children(node: Node) -> void:
+	if GdssStylesheet.has_descendant_rules:
+		return
+	var node_types: Dictionary[String, GdssNodeType] = GDSS._get_node_types()
+	for child: Node in node.get_children(true):
+		if child.is_inside_tree() or not child is Control or GdssNodeBinder.is_bound(child):
+			continue
+		var node_type: GdssNodeType = node_types.get(child.get_class())
+		if node_type != null and GDSS.resolve_mode(child):
+			if _prebound.is_empty():
+				_flush_prebound.call_deferred()
+			GdssNodeBinder.bind(child, true, node_type)
+			_prebound.set(child.get_instance_id(), true)
+
+
+func _flush_prebound() -> void:
+	for id: int in _prebound.keys():
+		var node: Node = instance_from_id(id) as Node
+		if not is_instance_valid(node):
+			GdssNodeBinder.purge(id)
+		elif not node.is_inside_tree():
+			GdssNodeBinder.unbind(node)
+	_prebound.clear()
 
 
 func _on_node_removed(node: Node) -> void:

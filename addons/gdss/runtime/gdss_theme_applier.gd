@@ -7,14 +7,16 @@ static func apply(prop: GdssProp, control: Variant, node_type: GdssNodeType, val
 	match prop.category:
 		GdssProp.Category.COLOR:
 			if val is Color:
-				if prop.category_subproperties.is_empty():
-					override_color(control, node_type, prop.name, val, applied)
-				else:
-					if node_type.colors.has(prop.name):
-						override_color(control, node_type, prop.name, val, applied)
-					for subprop: String in prop.category_subproperties:
-						if node_type.colors.has(subprop):
-							override_color(control, node_type, subprop, val, applied)
+				var defaults: Dictionary = node_type.theme_defaults
+				for key: String in node_type.color_targets(prop):
+					var theme_def: Variant = defaults.get(key)
+					if theme_def is Color and (val as Color).is_equal_approx(theme_def as Color):
+						if applied.has(key):
+							control.remove_theme_color_override(key)
+							applied.erase(key)
+						continue
+					applied.set(key, GdssProp.Category.COLOR)
+					control.add_theme_color_override(key, val)
 		GdssProp.Category.CONST:
 			if val is int or val is float:
 				var theme_def: Variant = node_type.theme_defaults.get(prop.name, null)
@@ -43,6 +45,9 @@ static func apply(prop: GdssProp, control: Variant, node_type: GdssNodeType, val
 			if val is Font:
 				var theme_def: Variant = node_type.theme_defaults.get(prop.name, null)
 				if theme_def is Font and val == theme_def:
+					if applied.has(prop.name):
+						control.remove_theme_font_override(prop.name)
+						applied.erase(prop.name)
 					return false
 				applied.set(prop.name, GdssProp.Category.FONT)
 				if control.has_theme_font_override(prop.name) and control.get_theme_font(prop.name) == val:
@@ -110,16 +115,21 @@ static func remove_overrides(control: Variant, applied: Dictionary) -> void:
 	applied.clear()
 
 
-static func apply_font_transform(control: Variant, node_type: GdssNodeType, skew: Vector2, embolden: float) -> void:
+static func apply_font_transform(control: Variant, node_type: GdssNodeType, skew: Vector2, embolden: float, before_change: Callable = Callable()) -> bool:
 	if control == null or node_type == null:
-		return
+		return false
 	var neutral: bool = is_zero_approx(skew.x) and is_zero_approx(skew.y) and is_zero_approx(embolden)
 	for item: String in node_type.fonts:
 		var current: Font = control.get_theme_font(item)
 		var marked: bool = current is FontVariation and (current as FontVariation).has_meta(&"gdss_font_transform")
 		if neutral:
 			if marked and control.has_theme_font_override(item):
+				if before_change.is_valid():
+					before_change.call()
+				var wrapped: Font = (current as FontVariation).base_font
 				control.remove_theme_font_override(item)
+				if wrapped != null and control.get_theme_font(item) != wrapped:
+					control.add_theme_font_override(item, wrapped)
 			continue
 		var xform: Transform2D = Transform2D(Vector2(1.0, skew.y), Vector2(skew.x, 1.0), Vector2.ZERO)
 		if marked and (current as FontVariation).variation_transform == xform \
@@ -130,7 +140,10 @@ static func apply_font_transform(control: Variant, node_type: GdssNodeType, skew
 		variation.variation_transform = xform
 		variation.variation_embolden = embolden
 		variation.set_meta(&"gdss_font_transform", true)
+		if before_change.is_valid():
+			before_change.call()
 		control.add_theme_font_override(item, variation)
+	return not neutral
 
 
 static func cursor_shape(type: String) -> Control.CursorShape:

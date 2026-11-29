@@ -384,9 +384,8 @@ static func on_parsed_reloaded(callable: Callable) -> void:
 
 
 static func _invalidate_texture_cache() -> void:
-	for method: GdssMethod in _get_gdss_methods().values():
-		if method.returns_texture:
-			method.clear_live_textures()
+	for method: GdssMethod in GdssNodeBinder._get_texture_methods():
+		method.clear_live_textures()
 
 
 static func _emit_scheme_changed(name: String) -> void:

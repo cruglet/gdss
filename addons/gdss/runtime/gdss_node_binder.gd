@@ -4,16 +4,30 @@ extends Object
 
 const GROUP: StringName = &"gdss"
 
-static var _registry: Dictionary[int, Dictionary] = {}
+static var _registry: Dictionary[int, Variant] = {}
 static var _all_cache: Array[GdssStylebox] = []
 static var _all_dirty: bool = true
+static var _texture_methods: Array[GdssMethod] = []
+static var _texture_methods_source: Dictionary = {}
 
 
 static func get_stylebox(canvas_item: Node, state: String = "") -> GdssStylebox:
-	var id: int = canvas_item.get_instance_id()
-	if not _registry.has(id):
-		return null
-	return _registry.get(id).get(state)
+	var entry: Variant = _registry.get(canvas_item.get_instance_id())
+	if entry is GdssStylebox:
+		return entry if state.is_empty() else null
+	return (entry as Dictionary).get(state) if entry is Dictionary else null
+
+
+static func _boxes(id: int) -> Array[GdssStylebox]:
+	var result: Array[GdssStylebox] = []
+	var entry: Variant = _registry.get(id)
+	if entry is GdssStylebox:
+		result.append(entry)
+	elif entry is Dictionary:
+		for stylebox: GdssStylebox in (entry as Dictionary).values():
+			if stylebox != null:
+				result.append(stylebox)
+	return result
 
 
 static func get_all_styleboxes() -> Array[GdssStylebox]:
@@ -25,11 +39,7 @@ static func get_all_styleboxes() -> Array[GdssStylebox]:
 		if not is_instance_valid(instance_from_id(id)):
 			dead.append(id)
 			continue
-		var slots: Dictionary = _registry.get(id)
-		for state: String in slots:
-			var stylebox: GdssStylebox = slots.get(state)
-			if stylebox != null:
-				_all_cache.append(stylebox)
+		_all_cache.append_array(_boxes(id))
 	for id: int in dead:
 		purge(id)
 	_all_dirty = false
@@ -42,16 +52,27 @@ static func mark_dirty() -> void:
 
 static func purge(id: int) -> void:
 	if _registry.has(id):
-		for stylebox: GdssStylebox in (_registry.get(id) as Dictionary).values():
-			if stylebox != null:
-				stylebox._kill_tween()
-				stylebox._free_gpu_ci()
+		for stylebox: GdssStylebox in _boxes(id):
+			stylebox._kill_tween()
+			stylebox._free_gpu_ci()
 		_registry.erase(id)
 		_all_dirty = true
-	for method: GdssMethod in GDSS._get_gdss_methods().values():
-		if method.returns_texture:
-			method.purge_node(id)
+	for method: GdssMethod in _get_texture_methods():
+		method.purge_node(id)
 	GdssStylesheet._instance_vars.erase(id)
+	GdssGpuRenderer._warned_clip.erase(id)
+
+
+static func _get_texture_methods() -> Array[GdssMethod]:
+	var methods: Dictionary = GDSS._get_gdss_methods()
+	if is_same(methods, _texture_methods_source):
+		return _texture_methods
+	_texture_methods_source = methods
+	_texture_methods = []
+	for method: GdssMethod in methods.values():
+		if method.returns_texture:
+			_texture_methods.append(method)
+	return _texture_methods
 
 
 static func _check_purge(id: int) -> void:
@@ -61,26 +82,27 @@ static func _check_purge(id: int) -> void:
 
 
 static func get_styleboxes(canvas_item: Node) -> Array[GdssStylebox]:
-	var result: Array[GdssStylebox] = []
 	if canvas_item == null:
-		return result
-	var slots: Dictionary = _registry.get(canvas_item.get_instance_id(), {})
-	for stylebox: GdssStylebox in slots.values():
-		if stylebox != null:
-			result.append(stylebox)
-	return result
+		return []
+	return _boxes(canvas_item.get_instance_id())
 
 
 static func get_slots(canvas_item: Node) -> Dictionary:
 	if canvas_item == null:
 		return {}
-	return _registry.get(canvas_item.get_instance_id(), {})
+	var entry: Variant = _registry.get(canvas_item.get_instance_id())
+	if entry is GdssStylebox:
+		return {"": entry}
+	return entry if entry is Dictionary else {}
 
 
 static func get_primary_stylebox(canvas_item: Node) -> GdssStylebox:
 	if canvas_item == null:
 		return null
-	var slots: Dictionary = _registry.get(canvas_item.get_instance_id(), {})
+	var entry: Variant = _registry.get(canvas_item.get_instance_id())
+	if entry is GdssStylebox:
+		return entry
+	var slots: Dictionary = entry if entry is Dictionary else {}
 	if slots.has(""):
 		return slots.get("")
 	for state: String in slots:
@@ -92,6 +114,11 @@ static func is_enabled(canvas_item: Node) -> bool:
 	return GDSS.resolve_mode(canvas_item)
 
 
+static func entry_inputs_current(canvas_item: Node) -> bool:
+	var stylebox: GdssStylebox = get_primary_stylebox(canvas_item)
+	return stylebox != null and stylebox._entry_inputs_current()
+
+
 static func is_bound(canvas_item: Node) -> bool:
 	return _registry.has(canvas_item.get_instance_id())
 
@@ -99,11 +126,8 @@ static func is_bound(canvas_item: Node) -> bool:
 static func refresh(canvas_item: Node) -> void:
 	if canvas_item == null:
 		return
-	var slots: Dictionary = get_slots(canvas_item)
-	for state: String in slots:
-		var stylebox: GdssStylebox = slots.get(state)
-		if stylebox != null:
-			stylebox.reapply()
+	for stylebox: GdssStylebox in get_styleboxes(canvas_item):
+		stylebox.reapply()
 	sync_event_signals(canvas_item)
 	if canvas_item is CanvasItem:
 		(canvas_item as CanvasItem).queue_redraw()
@@ -151,18 +175,14 @@ static func sync_event_signals(node: Node) -> void:
 static func refresh_vars(canvas_item: Node) -> void:
 	if canvas_item == null:
 		return
-	var slots: Dictionary = get_slots(canvas_item)
-	for state: String in slots:
-		var stylebox: GdssStylebox = slots.get(state)
-		if stylebox != null:
-			stylebox.refresh_globals()
+	var styleboxes: Array[GdssStylebox] = get_styleboxes(canvas_item)
+	for stylebox: GdssStylebox in styleboxes:
+		stylebox.refresh_globals()
 	if canvas_item is CanvasItem:
 		(canvas_item as CanvasItem).queue_redraw()
 	else:
-		for state: String in slots:
-			var stylebox: GdssStylebox = slots.get(state)
-			if stylebox != null:
-				stylebox.emit_changed()
+		for stylebox: GdssStylebox in styleboxes:
+			stylebox.emit_changed()
 
 
 static func rebind_tree(node: Node) -> void:
@@ -262,38 +282,57 @@ static func bind(canvas_item: Node, apply: bool = true, node_type: GdssNodeType 
 	if not (canvas_item is Control or canvas_item is Window):
 		return
 	var control: Variant = canvas_item
+	if not node_type.is_static:
+		_bind_dynamic(canvas_item, control, node_type, apply)
+		node_type.bind_canvas_item(canvas_item)
+		return
 	control.begin_bulk_theme_override()
 	var styleboxes: Array[GdssStylebox] = []
-	if node_type.is_static:
-		if node_type.states.is_empty():
-			styleboxes.append(_obtain(canvas_item, control, "", ""))
-		else:
-			for state: String in node_type.states:
-				var stylebox: GdssStylebox = _obtain(canvas_item, control, state, state)
-				stylebox._slot_state = state
-				styleboxes.append(stylebox)
+	if node_type.states.is_empty():
+		styleboxes.append(_obtain(canvas_item, control, "", ""))
 	else:
-		var states: PackedStringArray = node_type.states
-		var first_slot: String = states.get(0) if not states.is_empty() else ""
-		var stylebox: GdssStylebox = _obtain(canvas_item, control, "", first_slot)
-		for state: String in states:
-			if not control.has_theme_stylebox_override(state) or control.get_theme_stylebox(state) != stylebox:
-				control.add_theme_stylebox_override(state, stylebox)
-		styleboxes.append(stylebox)
-		if apply and canvas_item is CanvasItem:
-			var active: String = node_type.resolve_state(canvas_item as CanvasItem)
-			if stylebox.current_state != active:
-				var clear: bool = not stylebox.current_state.is_empty()
-				stylebox._seeding = true
-				stylebox.current_state = active
-				stylebox._seeding = false
-				stylebox._apply_overrides_unwrapped(node_type, control, clear)
-				(canvas_item as CanvasItem).queue_redraw()
+		for state: String in node_type.states:
+			var stylebox: GdssStylebox = _obtain(canvas_item, control, state, state)
+			stylebox._slot_state = state
+			styleboxes.append(stylebox)
 	control.end_bulk_theme_override()
-	if apply and node_type.is_static:
+	if apply:
 		for stylebox: GdssStylebox in styleboxes:
 			stylebox._apply_overrides(false)
 	node_type.bind_canvas_item(canvas_item)
+
+
+static func _bind_dynamic(canvas_item: Node, control: Variant, node_type: GdssNodeType, apply: bool) -> void:
+	var states: PackedStringArray = node_type.states
+	var id: int = canvas_item.get_instance_id()
+	var stylebox: GdssStylebox = get_stylebox(canvas_item)
+	if stylebox == null and not states.is_empty() and control.has_theme_stylebox_override(states.get(0)):
+		var existing: StyleBox = control.get_theme_stylebox(states.get(0))
+		if existing is GdssStylebox and ((existing as GdssStylebox).ref == null or (existing as GdssStylebox).ref == canvas_item):
+			stylebox = existing as GdssStylebox
+	if stylebox == null:
+		stylebox = GdssStylebox.new()
+	if _registry.get(id) != stylebox:
+		_all_dirty = true
+		_registry.set(id, stylebox)
+	if stylebox.ref != canvas_item:
+		stylebox.ref = canvas_item
+	_connect_editor(stylebox)
+	stylebox._bulk = 1
+	if apply and canvas_item is CanvasItem:
+		var active: String = node_type.resolve_state(canvas_item as CanvasItem)
+		if stylebox.current_state != active:
+			var clear: bool = not stylebox.current_state.is_empty()
+			stylebox._seeding = true
+			stylebox.current_state = active
+			stylebox._seeding = false
+			stylebox._apply_overrides_unwrapped(node_type, control, clear)
+			(canvas_item as CanvasItem).queue_redraw()
+	for state: String in states:
+		if not control.has_theme_stylebox_override(state) or control.get_theme_stylebox(state) != stylebox:
+			stylebox._open_bulk()
+			control.add_theme_stylebox_override(state, stylebox)
+	stylebox._close_bulk()
 
 
 static func _obtain(canvas_item: Node, control: Variant, state: String, slot: String) -> GdssStylebox:
@@ -336,10 +375,8 @@ static func unbind(canvas_item: Node) -> void:
 	var control: Variant = canvas_item
 	node_type.unbind_canvas_item(canvas_item)
 	var interp: GdssStylesheet = GdssStylesheet.get_instance() if Engine.is_editor_hint() else null
-	var slots: Dictionary = _registry.get(canvas_item.get_instance_id(), {})
-	for stylebox: GdssStylebox in slots.values():
-		if stylebox == null:
-			continue
+	var styleboxes: Array[GdssStylebox] = _boxes(canvas_item.get_instance_id())
+	for stylebox: GdssStylebox in styleboxes:
 		stylebox._kill_tween()
 		stylebox._clear_event_signals(canvas_item)
 		stylebox._reset_node_props(node_type, control, false)
@@ -347,9 +384,8 @@ static func unbind(canvas_item: Node) -> void:
 		if is_instance_valid(interp) and interp.parsed_changed.is_connected(stylebox._on_parsed_changed):
 			interp.parsed_changed.disconnect(stylebox._on_parsed_changed)
 	control.begin_bulk_theme_override()
-	for stylebox: GdssStylebox in slots.values():
-		if stylebox != null:
-			stylebox.remove_applied_overrides(control)
+	for stylebox: GdssStylebox in styleboxes:
+		stylebox.remove_applied_overrides(control)
 	for state: String in node_type.states:
 		control.remove_theme_stylebox_override(state)
 	control.end_bulk_theme_override()
@@ -373,10 +409,9 @@ static func strip_overrides() -> void:
 		if not (canvas_item is Control or canvas_item is Window):
 			continue
 		var control: Variant = canvas_item
-		for stylebox: GdssStylebox in _registry.get(id, {}).values():
-			if stylebox != null:
-				stylebox.remove_applied_overrides(control)
-				stylebox._reset_node_props(node_type, control, false)
+		for stylebox: GdssStylebox in _boxes(id):
+			stylebox.remove_applied_overrides(control)
+			stylebox._reset_node_props(node_type, control, false)
 		for state: String in node_type.states:
 			control.remove_theme_stylebox_override(state)
 
@@ -392,9 +427,7 @@ static func reapply_overrides() -> void:
 		if not (canvas_item is Control or canvas_item is Window):
 			continue
 		var control: Variant = canvas_item
-		for stylebox: GdssStylebox in _registry.get(id, {}).values():
-			if stylebox == null:
-				continue
+		for stylebox: GdssStylebox in _boxes(id):
 			if node_type.is_static:
 				if not stylebox._slot_state.is_empty():
 					control.add_theme_stylebox_override(stylebox._slot_state, stylebox)

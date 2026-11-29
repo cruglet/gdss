@@ -5,11 +5,13 @@ extends RefCounted
 static var _records: Dictionary[String, Dictionary] = {}
 
 var data: Dictionary
+var share_key: String = ""
 var scoped_vars: Dictionary
 var style_static: Dictionary[String, Dictionary] = {}
 var style_live: Dictionary[String, Array] = {}
 var style_per_node: Dictionary[String, Array] = {}
 var fully_shared: Dictionary[String, bool] = {}
+var default_shared: Dictionary[String, bool] = {}
 var _full_values: Dictionary[String, Dictionary] = {}
 var _full_generations: Dictionary[String, int] = {}
 var nonstyle_live: Dictionary[String, Array] = {}
@@ -17,6 +19,10 @@ var global_only: Dictionary[String, Dictionary] = {}
 var _global_generation: int = -1
 var _global_vals: Dictionary[String, Dictionary] = {}
 var _styled_props: Dictionary = {}
+var apply_plan: Array[GdssProp] = []
+var apply_plan_source: Array[GdssProp] = []
+var plan_states: Dictionary[String, bool] = {}
+var transition_plans: Dictionary[String, Array] = {}
 var _styled_props_ready: bool = false
 
 
@@ -30,6 +36,7 @@ static func find(selector: String, key: String) -> GdssSharedEntry:
 
 
 static func store(selector: String, key: String, shared: GdssSharedEntry) -> void:
+	shared.share_key = key
 	_entries_for(selector).set(key, shared)
 
 
@@ -74,11 +81,18 @@ func full_values(state: String, generation: int) -> Variant:
 func store_full_values(state: String, generation: int, values: Dictionary) -> Dictionary:
 	_full_generations.set(state, generation)
 	var previous: Variant = _full_values.get(state)
-	if previous != null and previous == values:
+	if previous != null and previous == values and not _holds_objects(values):
 		return previous
 	values.make_read_only()
 	_full_values.set(state, values)
 	return values
+
+
+static func _holds_objects(values: Dictionary) -> bool:
+	for value: Variant in values.values():
+		if value is Object:
+			return true
+	return false
 
 
 func styled_props() -> Dictionary:
